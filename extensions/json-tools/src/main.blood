@@ -1,0 +1,240 @@
+namespace json_tools
+
+priv const MAX_LINE_BYTES: u64 = 4u64 * 1024u64 * 1024u64
+
+priv struct LineResult {
+    output: Option<str>
+    stop: bool
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        run()
+    }
+}
+
+priv fn opt_str(obj: std.json.Value, key: str) -> Option<str> {
+    match obj.get_view(key) {
+        .None => .None
+        .Some(v) => if v.is_null() { .None } else { v.as_str() }
+    }
+}
+
+priv fn json_str(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len() + 8u64)
+    out.push_byte(34u8)
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b == 34u8 { out.push_str("\\\"") } else if b == 92u8 { out.push_str("\\\\") } else if b == 10u8 { out.push_str("\\n") } else if b == 13u8 { out.push_str("\\r") } else if b == 9u8 { out.push_str("\\t") } else if b >= 32u8 { out.push_byte(b) }
+    }
+    out.push_byte(34u8)
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn result_line(id: i64, result_json: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"result\":${result_json},\"id\":${id}}\n"
+}
+
+priv fn error_line(id: i64, code: i64, message: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":${code},\"message\":${json_str(message)}},\"id\":${id}}\n"
+}
+
+priv fn value_kind_label(v: std.json.Value) -> str {
+    match v {
+        .Null => "null"
+        .Bool { .. } => "boolean"
+        .Number { .. } => "number"
+        .Str { .. } => "string"
+        .List { items } => "array (${items.len()})"
+        .Object { keys, .. } => "object (${keys.len()} keys)"
+    }
+}
+
+priv fn preview(v: std.json.Value) -> str {
+    let raw = match v {
+        .Str { value } => value.clone()
+        _ => v.encode()
+    }
+    if raw.len() > 80u64 {
+        let cut = raw.floor_char_boundary(77u64)
+        return "${raw[0u64..cut].clone()}..."
+    }
+    raw
+}
+
+priv fn push_item(mut buf: std.bytes.Bytes, mut count: u64, item_json: str) {
+    if count > 0u64 { buf.push_byte(44u8) }
+    buf.push_str(item_json)
+    count += 1u64
+}
+
+priv fn inspect_json(id: i64, raw: str) -> str {
+    let trimmed = raw.trim()
+    if trimmed.is_empty() {
+        let view = "{\"type\":\"list\",\"placeholder\":\"Paste JSON to validate, format, or inspect...\",\"empty\":\"Paste JSON here, or run 'Format JSON' for multi-line input\",\"items\":[]}"
+        return result_line(id, "{\"view\":${view}}")
+    }
+    let val = std.json.Value.parse(trimmed) catch {
+        std.json.Bad { .. } => {
+            let item = "{\"id\":\"err\",\"title\":\"Invalid JSON\",\"subtitle\":\"Could not parse input as valid RFC 8259 JSON\",\"icon\":\"exclamationmark.triangle\",\"accessory\":\"Error\",\"actions\":[{\"id\":\"copy\",\"title\":\"Copy Input\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(trimmed)}}]}]}"
+            let view = "{\"type\":\"list\",\"placeholder\":\"Paste JSON to validate, format, or inspect...\",\"empty\":\"Invalid JSON\",\"items\":[${item}]}"
+            return result_line(id, "{\"view\":${view}}")
+        }
+    }
+
+    let pretty = std.json.format_pretty(trimmed) catch { std.json.Bad { .. } => val.encode() }
+    let minified = val.encode()
+    let kind_label = value_kind_label(val)
+    let md = "# Formatted JSON\n\n```json\n${pretty}\n```"
+
+    let items = std.bytes.Bytes.with_capacity(2048u64)
+    let count = 0u64
+
+    push_item(mut items, mut count, "{\"id\":\"pretty\",\"title\":\"Copy Pretty JSON\",\"subtitle\":\"Valid ${kind_label} · ${pretty.len()} bytes formatted\",\"icon\":\"text.alignleft\",\"accessory\":\"Copy\",\"actions\":[{\"id\":\"copy\",\"title\":\"Copy Pretty JSON\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(pretty)}},{\"type\":\"toast\",\"message\":\"Copied formatted JSON\",\"tone\":\"success\"},{\"type\":\"close\"}]},{\"id\":\"view\",\"title\":\"View Formatted JSON\",\"effects\":[{\"type\":\"push\",\"view\":{\"type\":\"detail\",\"markdown\":${json_str(md)},\"actions\":[{\"id\":\"copy\",\"title\":\"Copy Pretty JSON\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(pretty)}},{\"type\":\"toast\",\"message\":\"Copied formatted JSON\",\"tone\":\"success\"},{\"type\":\"close\"}]}]}}]}]}")
+
+    push_item(mut items, mut count, "{\"id\":\"minify\",\"title\":\"Copy Minified JSON\",\"subtitle\":\"${minified.len()} bytes compact\",\"icon\":\"arrow.down.right.and.arrow.up.left\",\"accessory\":\"Copy\",\"actions\":[{\"id\":\"copy\",\"title\":\"Copy Minified JSON\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(minified)}},{\"type\":\"toast\",\"message\":\"Copied minified JSON\",\"tone\":\"success\"},{\"type\":\"close\"}]}]}")
+
+    match val {
+        .Object { keys, values } => {
+            let cap = if keys.len() < 50u64 { keys.len() } else { 50u64 }
+            for i in 0..cap {
+                let k = keys[i]
+                let v = values[i]
+                let copy_v = match v {
+                    .Str { value } => value.clone()
+                    _ => v.encode()
+                }
+                let sub = "${value_kind_label(v)} · ${preview(v)}"
+                push_item(mut items, mut count, "{\"id\":${json_str("key-${i}-${k}")},\"title\":${json_str(k)},\"subtitle\":${json_str(sub)},\"icon\":\"key\",\"accessory\":\"Copy\",\"actions\":[{\"id\":\"copy\",\"title\":\"Copy Value\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(copy_v)}},{\"type\":\"toast\",\"message\":${json_str("Copied ${k}")},\"tone\":\"success\"},{\"type\":\"close\"}]}]}")
+            }
+        }
+        .List { items: arr } => {
+            let cap = if arr.len() < 50u64 { arr.len() } else { 50u64 }
+            for i in 0..cap {
+                let v = arr[i]
+                let copy_v = match v {
+                    .Str { value } => value.clone()
+                    _ => v.encode()
+                }
+                let sub = "${value_kind_label(v)} · ${preview(v)}"
+                push_item(mut items, mut count, "{\"id\":\"idx-${i}\",\"title\":\"[${i}]\",\"subtitle\":${json_str(sub)},\"icon\":\"list.number\",\"accessory\":\"Copy\",\"actions\":[{\"id\":\"copy\",\"title\":\"Copy Element\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(copy_v)}},{\"type\":\"toast\",\"message\":\"Copied [${i}]\",\"tone\":\"success\"},{\"type\":\"close\"}]}]}")
+            }
+        }
+        _ => ()
+    }
+
+    let items_str = std.text.from_utf8_lossy(items.view_of())
+    let view = "{\"type\":\"list\",\"placeholder\":\"Paste JSON to validate, format, or inspect...\",\"empty\":\"No items\",\"items\":[${items_str}]}"
+    result_line(id, "{\"view\":${view}}")
+}
+
+priv fn form_reply(id: i64, value: str, err: Option<str>) -> str {
+    let err_field = match err {
+        .Some(msg) => ",\"error\":${json_str(msg)}"
+        .None => ""
+    }
+    let view = "{\"type\":\"form\",\"id\":\"format\",\"submit_title\":\"Format JSON\",\"fields\":[{\"id\":\"input\",\"label\":\"JSON Input\",\"type\":\"multiline\",\"value\":${json_str(value)},\"placeholder\":\"Paste JSON here...\",\"required\":true${err_field}}]}"
+    result_line(id, "{\"view\":${view}}")
+}
+
+priv fn handle_submit(id: i64, params: std.json.Value) -> str {
+    let raw = if params.get_view("values") is .Some(vals) {
+        opt_str(vals, "input") ?? ""
+    } else {
+        ""
+    }
+    let trimmed = raw.trim()
+    if trimmed.is_empty() {
+        return form_reply(id, raw, .Some("JSON input is required"))
+    }
+    let val = std.json.Value.parse(trimmed) catch {
+        std.json.Bad { .. } => return form_reply(id, raw, .Some("Invalid JSON syntax"))
+    }
+    let pretty = std.json.format_pretty(trimmed) catch { std.json.Bad { .. } => val.encode() }
+    let minified = val.encode()
+    let md = "# Formatted JSON\n\n```json\n${pretty}\n```"
+    let view = "{\"type\":\"detail\",\"markdown\":${json_str(md)},\"metadata\":[{\"label\":\"Type\",\"value\":${json_str(value_kind_label(val))}},{\"label\":\"Pretty\",\"value\":\"${pretty.len()} bytes\"},{\"label\":\"Minified\",\"value\":\"${minified.len()} bytes\"}],\"actions\":[{\"id\":\"copy-pretty\",\"title\":\"Copy Formatted JSON\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(pretty)}},{\"type\":\"toast\",\"message\":\"Copied formatted JSON\",\"tone\":\"success\"},{\"type\":\"close\"}]},{\"id\":\"copy-min\",\"title\":\"Copy Minified JSON\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(minified)}},{\"type\":\"toast\",\"message\":\"Copied minified JSON\",\"tone\":\"success\"},{\"type\":\"close\"}]}]}"
+    result_line(id, "{\"view\":${view}}")
+}
+
+priv fn handle_request(id: i64, method: str, params: std.json.Value) -> str {
+    let command = opt_str(params, "command") ?? ""
+    if method == "open" {
+        if command == "inspect" { return inspect_json(id, opt_str(params, "query") ?? "") }
+        if command == "format" { return form_reply(id, "", .None) }
+        return error_line(id, -32602, "Unknown command: ${command}")
+    }
+    if method == "query" {
+        if command == "inspect" { return inspect_json(id, opt_str(params, "text") ?? "") }
+        return error_line(id, -32602, "Unknown command: ${command}")
+    }
+    if method == "submit" {
+        if command == "format" { return handle_submit(id, params) }
+        return error_line(id, -32602, "Unknown form command: ${command}")
+    }
+    error_line(id, -32601, "Method not found: ${method}")
+}
+
+priv fn handle_line(line: str) -> LineResult needs { std.sys.Stdio } {
+    let trimmed = line.trim()
+    if trimmed.is_empty() { return LineResult { output: .None, stop: false } }
+    let root = std.json.Value.parse(trimmed) catch {
+        std.json.Bad { .. } => {
+            std.sys.Stdio.eprintln("json-tools: ignored invalid JSON")
+            return LineResult { output: .None, stop: false }
+        }
+    }
+    if !root.is_object() { return LineResult { output: .None, stop: false } }
+    let method = opt_str(root, "method") ?? ""
+    if method.is_empty() { return LineResult { output: .None, stop: false } }
+    if method == "shutdown" { return LineResult { output: .None, stop: true } }
+    if method == "cancel" { return LineResult { output: .None, stop: false } }
+    let id_opt: Option<i64> = match root.get_view("id") {
+        .None => .None
+        .Some(v) => v.as_i64()
+    }
+    let .Some(id) = id_opt else { return LineResult { output: .None, stop: false } }
+    if method == "initialize" { return LineResult { output: .Some(result_line(id, "{}")), stop: false } }
+    let params_opt: Option<view std.json.Value> = match root.get_view("params") {
+        .None => .None
+        .Some(v) => if v.is_object() { .Some(v) } else { .None }
+    }
+    let .Some(params) = params_opt else {
+        return LineResult { output: .Some(error_line(id, -32602, "params must be an object")), stop: false }
+    }
+    LineResult { output: .Some(handle_request(id, method, params)), stop: false }
+}
+
+priv fn write_out(text: str) -> bool needs { std.sys.Stdio } {
+    let out_bytes = std.bytes.of_str(text)
+    try {
+        std.sys.Stdio.write_out(out_bytes.view_of())?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
+priv fn run() -> u8 needs { std.sys.Stdio } {
+    let reader = std.io.StdinLineReader.new(std.io.Options.bounded(MAX_LINE_BYTES))
+    loop {
+        let next: Option<Vec<u8>> = try {
+            reader.next_line_bytes()?
+        } catch {
+            std.io.TooLong { max } => {
+                std.sys.Stdio.eprintln("json-tools: ignored line larger than ${max} bytes")
+                return 1u8
+            }
+            std.sys.IoError { .. } => return 1u8
+        }
+        let .Some(raw) = next else { break }
+        let result = handle_line(std.text.from_utf8_lossy(raw.view_of()))
+        let should_stop = result.stop
+        match result.output {
+            .Some(text) => if !write_out(text) { return 1u8 }
+            .None => ()
+        }
+        if should_stop { return 0u8 }
+    }
+    0u8
+}

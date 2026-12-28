@@ -1,0 +1,17 @@
+api = 1
+id = "file-search"
+name = "Fast File Search"
+description = "Native Blood fuzzy file search across Desktop, Documents, and Downloads"
+icon = "magnifyingglass"
+runtime = "exec"
+entry = "bin/heme-file-search"
+build = "blood build file_search.main --release -o bin/heme-file-search"
+
+[[commands]]
+id = "search"
+title = "Search Files"
+subtitle = "Fuzzy search files in Desktop, Documents, and Downloads"
+keyword = "files"
+icon = "doc.text.magnifyingglass"
+view = "list"
+filter = "extension"

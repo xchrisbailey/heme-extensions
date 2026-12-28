@@ -18,7 +18,7 @@ Usage:
 
 Examples:
   curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sh -s -- emoji
-  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sh -s -- emoji dev-utils snippets
+  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sh -s -- file-search jwt json-tools
   curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sh -s -- --all
 EOF
 }
@@ -77,8 +77,12 @@ if [ "$MODE" = "list" ]; then
     [ -d "$dir" ] || continue
     [ -f "$dir/extension.toml" ] || continue
     id="$(basename "$dir")"
+    runtime="$(sed -n 's/^runtime *= *"\(.*\)"$/\1/p' "$dir/extension.toml" | head -n 1)"
+    if [ "$runtime" = "exec" ] && [ -f "$dir/package.blood" ]; then
+      runtime="blood"
+    fi
     desc="$(sed -n 's/^description *= *"\(.*\)"$/\1/p' "$dir/extension.toml" | head -n 1)"
-    printf "  %-14s %s\n" "$id" "$desc"
+    printf "  %-14s [%-5s] %s\n" "$id" "$runtime" "$desc"
   done
   exit 0
 fi
@@ -94,7 +98,14 @@ fi
 
 mkdir -p "$EXT_DIR"
 
+# Include ~/.blood/bin so Blood extensions build cleanly even in non-login shells.
+if [ -d "$HOME/.blood/bin" ]; then
+  PATH="$HOME/.blood/bin:$PATH"
+  export PATH
+fi
+
 INSTALLED=""
+NEEDS_BUILD=""
 for id in $REQUESTED; do
   src="$SRC_EXT_DIR/$id"
   if [ ! -f "$src/extension.toml" ]; then
@@ -110,6 +121,25 @@ for id in $REQUESTED; do
   mv "$stage" "$dest"
   INSTALLED="$INSTALLED $id"
   echo "Installed $id -> $dest"
+
+  build_cmd="$(sed -n 's/^build *= *"\(.*\)"$/\1/p' "$dest/extension.toml" | head -n 1)"
+  if [ -n "$build_cmd" ]; then
+    if [ -f "$dest/package.blood" ] && ! command -v blood >/dev/null 2>&1; then
+      echo "  Note: $id is written in Blood and needs to be built locally."
+      echo "  Install Blood (https://blood-lang.org) and run:"
+      echo "    cd \"$dest\" && mkdir -p bin && $build_cmd"
+      NEEDS_BUILD="$NEEDS_BUILD $id"
+    else
+      echo "  Building $id locally..."
+      if (cd "$dest" && mkdir -p bin && sh -c "$build_cmd"); then
+        echo "  Built $id."
+      else
+        echo "  Warning: build failed for $id. You can retry manually:" >&2
+        echo "    cd \"$dest\" && mkdir -p bin && $build_cmd" >&2
+        NEEDS_BUILD="$NEEDS_BUILD $id"
+      fi
+    fi
+  fi
 done
 
 cat <<EOF

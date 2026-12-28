@@ -4,9 +4,43 @@
   "install_script_url": "https://raw.githubusercontent.com/xchrisbailey/heme-extensions/main/install.sh",
   "extensions": [
     {
+      "id": "file-search",
+      "name": "Fast File Search",
+      "description": "Native Blood fuzzy file search across Desktop, Documents, and Downloads with in-memory indexing and sub-millisecond ranking.",
+      "category": "Productivity",
+      "runtime": "blood",
+      "requirements": "Blood 0.0.25 (built locally on install)",
+      "commands": [
+        { "id": "search", "title": "Search Files", "keyword": "files" }
+      ]
+    },
+    {
+      "id": "jwt",
+      "name": "JWT Inspector",
+      "description": "Decode JWT headers, payloads, and live expiration status 100% locally in native Blood with zero network calls.",
+      "category": "Developer",
+      "runtime": "blood",
+      "requirements": "Blood 0.0.25 (built locally on install)",
+      "commands": [
+        { "id": "decode", "title": "Inspect JWT", "keyword": "jwt" }
+      ]
+    },
+    {
+      "id": "json-tools",
+      "name": "JSON Tools",
+      "description": "Validate, pretty-print, minify, and browse JSON keys or arrays natively in Blood, including a multi-line formatter form.",
+      "category": "Developer",
+      "runtime": "blood",
+      "requirements": "Blood 0.0.25 (built locally on install)",
+      "commands": [
+        { "id": "inspect", "title": "Inspect JSON", "keyword": "json" },
+        { "id": "format", "title": "Format JSON", "keyword": "" }
+      ]
+    },
+    {
       "id": "emoji",
       "name": "Emoji Picker",
-      "description": "Search and copy 200+ curated emoji by name, category, or mood.",
+      "description": "Search and copy 270+ curated emoji by name, category, or mood.",
       "category": "Productivity",
       "runtime": "lua",
       "requirements": "None (pure Lua)",

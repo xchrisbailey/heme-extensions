@@ -1,0 +1,349 @@
+namespace file_search
+
+priv const MAX_LINE_BYTES: u64 = 4u64 * 1024u64 * 1024u64
+priv const MAX_DEPTH: u64 = 5u64
+priv const MAX_FILES: u64 = 15000u64
+priv const MAX_RESULTS: u64 = 60u64
+
+priv struct FileEntry {
+    name: str
+    lower_name: str
+    path: str
+    display_path: str
+    lower_path: str
+    is_dir: bool
+}
+
+priv struct Scored {
+    idx: u64
+    score: i64
+}
+
+priv struct State {
+    home: str
+    roots: Vec<str>
+    entries: Vec<FileEntry>
+    indexed: bool
+}
+
+priv struct LineResult {
+    output: Option<str>
+    stop: bool
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        run()
+    }
+}
+
+priv fn opt_str(obj: std.json.Value, key: str) -> Option<str> {
+    match obj.get_view(key) {
+        .None => .None
+        .Some(v) => if v.is_null() { .None } else { v.as_str() }
+    }
+}
+
+priv fn json_str(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len() + 8u64)
+    out.push_byte(34u8)
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b == 34u8 { out.push_str("\\\"") } else if b == 92u8 { out.push_str("\\\\") } else if b == 10u8 { out.push_str("\\n") } else if b == 13u8 { out.push_str("\\r") } else if b == 9u8 { out.push_str("\\t") } else if b >= 32u8 { out.push_byte(b) }
+    }
+    out.push_byte(34u8)
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn result_line(id: i64, result_json: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"result\":${result_json},\"id\":${id}}\n"
+}
+
+priv fn error_line(id: i64, code: i64, message: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":${code},\"message\":${json_str(message)}},\"id\":${id}}\n"
+}
+
+priv fn should_skip_dir(name: str) -> bool {
+    if name.is_empty() || name.starts_with(".") { return true }
+    name == "node_modules"
+        || name == "target"
+        || name == "DerivedData"
+        || name == "build"
+        || name == "dist"
+        || name == "__pycache__"
+        || name == "Pods"
+        || name == "Library"
+        || name.ends_with(".app")
+        || name.ends_with(".xcodeproj")
+        || name.ends_with(".xcworkspace")
+        || name.ends_with(".photoslibrary")
+}
+
+priv fn expand_home(raw: str, home: str) -> str {
+    if raw == "~" { return home.clone() }
+    if raw.starts_with("~/") {
+        return "${home}${raw[1u64..raw.len()].clone()}"
+    }
+    raw.clone()
+}
+
+priv fn contract_home(path: str, home: str) -> str {
+    if !home.is_empty() && path.starts_with(home) {
+        let rest = path[home.len()..path.len()].clone()
+        if rest.is_empty() || rest.starts_with("/") {
+            return "~${rest}"
+        }
+    }
+    path.clone()
+}
+
+priv fn walk_dir(dir: str, depth: u64, home: str, mut entries: Vec<FileEntry>) needs { std.sys.Fs } {
+    if depth > MAX_DEPTH || entries.len() >= MAX_FILES { return }
+    let listed = std.sys.Fs.list(dir) catch {
+        std.sys.IoError { .. } => return
+    }
+    for i in 0..listed.len() {
+        if entries.len() >= MAX_FILES { return }
+        let entry = listed[i]
+        let name = entry.name.clone()
+        if name.is_empty() || name.starts_with(".") { continue }
+        let full = std.path.join(dir, name)
+        let is_dir = entry.kind == .Dir
+        let display = contract_home(full, home)
+        entries.push(FileEntry {
+            name: name.clone(),
+            lower_name: std.text.lower(name),
+            path: full.clone(),
+            display_path: display.clone(),
+            lower_path: std.text.lower(display),
+            is_dir,
+        })
+        if is_dir && depth < MAX_DEPTH && !should_skip_dir(name) {
+            walk_dir(full, depth + 1u64, home, mut entries)
+        }
+    }
+}
+
+priv fn ensure_indexed(mut state: State, force: bool) needs { std.sys.Fs } {
+    if state.indexed && !force { return }
+    state.entries.clear()
+    for i in 0..state.roots.len() {
+        let root = state.roots[i].clone()
+        let exists = std.sys.Fs.exists(root) catch { std.sys.IoError { .. } => false }
+        if exists {
+            walk_dir(root, 0u64, state.home, mut state.entries)
+        }
+    }
+    state.indexed = true
+}
+
+priv fn is_sep(b: u8) -> bool {
+    b == 47u8 || b == 45u8 || b == 95u8 || b == 46u8 || b == 32u8
+}
+
+// Subsequence fuzzy score with word-boundary and consecutive-match bonuses.
+priv fn fuzzy_score(query: str, target: str) -> Option<i64> {
+    let qlen = query.len()
+    let tlen = target.len()
+    if qlen == 0u64 { return .Some(0i64) }
+    if qlen > tlen { return .None }
+    let qi = 0u64
+    let score = 0i64
+    let prev_match = false
+    let first_match = 0u64
+    for ti in 0..tlen {
+        if qi < qlen && target.byte(ti) == query.byte(qi) {
+            if qi == 0u64 { first_match = ti }
+            score += 10i64
+            if prev_match { score += 14i64 }
+            if ti == 0u64 || is_sep(target.byte(ti - 1u64)) { score += 18i64 }
+            qi += 1u64
+            prev_match = true
+        } else {
+            prev_match = false
+        }
+    }
+    if qi < qlen { return .None }
+    // Prefer shorter names and earlier matches.
+    .Some(score - (tlen.to_i64() / 2i64) - (first_match.to_i64() * 2i64))
+}
+
+priv fn score_entry(query: str, entry: FileEntry) -> Option<i64> {
+    let name_score = fuzzy_score(query, entry.lower_name)
+    if name_score is .Some(s) {
+        let bonus = if entry.lower_name.starts_with(query) { 60i64 } else { 0i64 }
+        return .Some(s + 100i64 + bonus)
+    }
+    fuzzy_score(query, entry.lower_path)
+}
+
+priv fn icon_for(entry: FileEntry) -> str {
+    if entry.is_dir { return "folder" }
+    let n = entry.lower_name
+    if n.ends_with(".md") || n.ends_with(".txt") || n.ends_with(".rtf") { return "doc.text" }
+    if n.ends_with(".pdf") { return "doc.richtext" }
+    if n.ends_with(".png") || n.ends_with(".jpg") || n.ends_with(".jpeg") || n.ends_with(".webp") || n.ends_with(".svg") { return "photo" }
+    if n.ends_with(".zip") || n.ends_with(".tar") || n.ends_with(".gz") || n.ends_with(".dmg") { return "archivebox" }
+    if n.ends_with(".blood") || n.ends_with(".lua") || n.ends_with(".rs") || n.ends_with(".ts") || n.ends_with(".js") || n.ends_with(".py") || n.ends_with(".swift") || n.ends_with(".json") || n.ends_with(".toml") { return "chevron.left.forwardslash.chevron.right" }
+    "doc"
+}
+
+priv fn build_search_reply(id: i64, query_raw: str, state: State, toast: Option<str>) -> str {
+    let q = std.text.lower(query_raw.trim())
+    let scored: Vec<Scored> = []
+    if q.is_empty() {
+        let cap = if state.entries.len() < MAX_RESULTS { state.entries.len() } else { MAX_RESULTS }
+        for i in 0..cap {
+            scored.push(Scored { idx: i, score: 0i64 })
+        }
+    } else {
+        for i in 0..state.entries.len() {
+            if score_entry(q, state.entries[i]) is .Some(s) {
+                scored.push(Scored { idx: i, score: s })
+            }
+        }
+        scored.sort_by { a, b =>
+            if a.score > b.score { .Less } else if a.score < b.score { .Greater } else { .Equal }
+        }
+    }
+
+    let limit = if scored.len() < MAX_RESULTS { scored.len() } else { MAX_RESULTS }
+    let items_buf = std.bytes.Bytes.with_capacity(limit * 256u64 + 32u64)
+    for i in 0..limit {
+        if i > 0u64 { items_buf.push_byte(44u8) }
+        let e = state.entries[scored[i].idx]
+        let icon = icon_for(e)
+        let acc = if e.is_dir { "Folder" } else { "Open" }
+        let item_json = "{\"id\":${json_str(e.path)},\"title\":${json_str(e.name)},\"subtitle\":${json_str(e.display_path)},\"icon\":${json_str(icon)},\"accessory\":${json_str(acc)},\"actions\":[{\"id\":\"open\",\"title\":\"Open\",\"effects\":[{\"type\":\"open\",\"target\":${json_str(e.path)}},{\"type\":\"close\"}]},{\"id\":\"reveal\",\"title\":\"Reveal in Finder\",\"effects\":[{\"type\":\"reveal\",\"path\":${json_str(e.path)}},{\"type\":\"close\"}]},{\"id\":\"copy-path\",\"title\":\"Copy Path\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(e.path)}},{\"type\":\"toast\",\"message\":\"Copied path\",\"tone\":\"success\"},{\"type\":\"close\"}]},{\"id\":\"reindex\",\"title\":\"Refresh File Index\"}]}"
+        items_buf.push_str(item_json)
+    }
+
+    let items_str = std.text.from_utf8_lossy(items_buf.view_of())
+    let empty_msg = if state.entries.is_empty() {
+        "No files indexed in configured folders"
+    } else {
+        "No files match \"${query_raw.trim()}\" (${state.entries.len()} indexed)"
+    }
+    let placeholder = "Search ${state.entries.len()} files..."
+    let view = "{\"type\":\"list\",\"placeholder\":${json_str(placeholder)},\"empty\":${json_str(empty_msg)},\"items\":[${items_str}]}"
+    match toast {
+        .Some(msg) => result_line(id, "{\"view\":${view},\"effects\":[{\"type\":\"toast\",\"message\":${json_str(msg)},\"tone\":\"info\"}]}")
+        .None => result_line(id, "{\"view\":${view}}")
+    }
+}
+
+priv fn configure_roots(params: std.json.Value, mut state: State) {
+    state.roots.clear()
+    let custom_added = false
+    if params.get_view("settings") is .Some(settings) && settings.get_view("roots") is .Some(roots_val) {
+        if roots_val is .List { items } {
+            for i in 0..items.len() {
+                if items[i].as_str() is .Some(raw) {
+                    let trimmed = raw.trim()
+                    if !trimmed.is_empty() {
+                        state.roots.push(expand_home(trimmed, state.home))
+                        custom_added = true
+                    }
+                }
+            }
+        }
+    }
+    if !custom_added && !state.home.is_empty() {
+        state.roots.push(std.path.join(state.home, "Desktop"))
+        state.roots.push(std.path.join(state.home, "Documents"))
+        state.roots.push(std.path.join(state.home, "Downloads"))
+    }
+}
+
+priv fn handle_request(id: i64, method: str, params: std.json.Value, mut state: State) -> str needs { std.sys.Fs } {
+    let command = opt_str(params, "command") ?? ""
+    if command != "search" {
+        return error_line(id, -32602, "Unknown command: ${command}")
+    }
+    if method == "open" {
+        ensure_indexed(mut state, false)
+        return build_search_reply(id, opt_str(params, "query") ?? "", state, .None)
+    }
+    if method == "query" {
+        ensure_indexed(mut state, false)
+        return build_search_reply(id, opt_str(params, "text") ?? "", state, .None)
+    }
+    if method == "action" {
+        let act = opt_str(params, "action") ?? ""
+        if act == "reindex" {
+            ensure_indexed(mut state, true)
+            return build_search_reply(id, "", state, .Some("Indexed ${state.entries.len()} files"))
+        }
+        return error_line(id, -32602, "Unknown action: ${act}")
+    }
+    error_line(id, -32601, "Method not found: ${method}")
+}
+
+priv fn handle_line(line: str, mut state: State) -> LineResult needs { std.sys.Stdio, std.sys.Fs } {
+    let trimmed = line.trim()
+    if trimmed.is_empty() { return LineResult { output: .None, stop: false } }
+    let root = std.json.Value.parse(trimmed) catch {
+        std.json.Bad { .. } => {
+            std.sys.Stdio.eprintln("file-search: ignored invalid JSON")
+            return LineResult { output: .None, stop: false }
+        }
+    }
+    if !root.is_object() { return LineResult { output: .None, stop: false } }
+    let method = opt_str(root, "method") ?? ""
+    if method.is_empty() { return LineResult { output: .None, stop: false } }
+    if method == "shutdown" { return LineResult { output: .None, stop: true } }
+    if method == "cancel" { return LineResult { output: .None, stop: false } }
+    let id_opt: Option<i64> = match root.get_view("id") {
+        .None => .None
+        .Some(v) => v.as_i64()
+    }
+    let .Some(id) = id_opt else { return LineResult { output: .None, stop: false } }
+    let params_opt: Option<view std.json.Value> = match root.get_view("params") {
+        .None => .None
+        .Some(v) => if v.is_object() { .Some(v) } else { .None }
+    }
+    let .Some(params) = params_opt else {
+        return LineResult { output: .Some(error_line(id, -32602, "params must be an object")), stop: false }
+    }
+    if method == "initialize" {
+        configure_roots(params, mut state)
+        return LineResult { output: .Some(result_line(id, "{}")), stop: false }
+    }
+    LineResult { output: .Some(handle_request(id, method, params, mut state)), stop: false }
+}
+
+priv fn write_out(text: str) -> bool needs { std.sys.Stdio } {
+    let out_bytes = std.bytes.of_str(text)
+    try {
+        std.sys.Stdio.write_out(out_bytes.view_of())?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
+priv fn run() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    let state = State { home, roots: [], entries: [], indexed: false }
+    let reader = std.io.StdinLineReader.new(std.io.Options.bounded(MAX_LINE_BYTES))
+    loop {
+        let next: Option<Vec<u8>> = try {
+            reader.next_line_bytes()?
+        } catch {
+            std.io.TooLong { max } => {
+                std.sys.Stdio.eprintln("file-search: ignored line larger than ${max} bytes")
+                return 1u8
+            }
+            std.sys.IoError { .. } => return 1u8
+        }
+        let .Some(raw) = next else { break }
+        let result = handle_line(std.text.from_utf8_lossy(raw.view_of()), mut state)
+        let should_stop = result.stop
+        match result.output {
+            .Some(text) => if !write_out(text) { return 1u8 }
+            .None => ()
+        }
+        if should_stop { return 0u8 }
+    }
+    0u8
+}

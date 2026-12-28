@@ -1,0 +1,297 @@
+namespace jwt_inspector
+
+priv const MAX_LINE_BYTES: u64 = 4u64 * 1024u64 * 1024u64
+
+priv struct LineResult {
+    output: Option<str>
+    stop: bool
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        run()
+    }
+}
+
+priv fn opt_str(obj: std.json.Value, key: str) -> Option<str> {
+    match obj.get_view(key) {
+        .None => .None
+        .Some(v) => if v.is_null() { .None } else { v.as_str() }
+    }
+}
+
+priv fn json_str(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len() + 8u64)
+    out.push_byte(34u8)
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b == 34u8 { out.push_str("\\\"") } else if b == 92u8 { out.push_str("\\\\") } else if b == 10u8 { out.push_str("\\n") } else if b == 13u8 { out.push_str("\\r") } else if b == 9u8 { out.push_str("\\t") } else if b >= 32u8 { out.push_byte(b) }
+    }
+    out.push_byte(34u8)
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn result_line(id: i64, result_json: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"result\":${result_json},\"id\":${id}}\n"
+}
+
+priv fn error_line(id: i64, code: i64, message: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":${code},\"message\":${json_str(message)}},\"id\":${id}}\n"
+}
+
+priv fn b64url_val(b: u8) -> Option<u64> {
+    if b >= 65u8 && b <= 90u8 { return .Some((b - 65u8).to_u64()) }
+    if b >= 97u8 && b <= 122u8 { return .Some((b - 97u8 + 26u8).to_u64()) }
+    if b >= 48u8 && b <= 57u8 { return .Some((b - 48u8 + 52u8).to_u64()) }
+    if b == 45u8 || b == 43u8 { return .Some(62u64) }
+    if b == 95u8 || b == 47u8 { return .Some(63u64) }
+    .None
+}
+
+priv fn decode_b64url(input: str) -> Option<str> {
+    let clean = std.bytes.Bytes.with_capacity(input.len())
+    for i in 0..input.len() {
+        let b = input.byte(i)
+        if b != 61u8 && b != 32u8 && b != 10u8 && b != 13u8 && b != 9u8 {
+            clean.push_byte(b)
+        }
+    }
+    let n = clean.len()
+    if n == 0u64 || (n % 4u64) == 1u64 { return .None }
+    let src = clean.view_of()
+    let out = std.bytes.Bytes.with_capacity((n * 3u64) / 4u64 + 4u64)
+    let i = 0u64
+    while i < n {
+        if i + 1u64 >= n { return .None }
+        let .Some(v1) = b64url_val(src[i]) else { return .None }
+        let .Some(v2) = b64url_val(src[i + 1u64]) else { return .None }
+        out.push_byte(((v1 * 4u64) + (v2 / 16u64)).to_u8())
+        if i + 2u64 < n {
+            let .Some(v3) = b64url_val(src[i + 2u64]) else { return .None }
+            out.push_byte((((v2 % 16u64) * 16u64) + (v3 / 4u64)).to_u8())
+            if i + 3u64 < n {
+                let .Some(v4) = b64url_val(src[i + 3u64]) else { return .None }
+                out.push_byte((((v3 % 4u64) * 64u64) + v4).to_u8())
+            }
+        }
+        i += 4u64
+    }
+    let text = out.to_str() catch { std.Malformed { .. } => return .None }
+    .Some(text)
+}
+
+priv fn format_duration(abs_sec: i64) -> str {
+    if abs_sec < 60i64 { return "${abs_sec}s" }
+    if abs_sec < 3600i64 {
+        let m = abs_sec / 60i64
+        let s = abs_sec % 60i64
+        return "${m}m ${s}s"
+    }
+    if abs_sec < 86400i64 {
+        let h = abs_sec / 3600i64
+        let m = (abs_sec % 3600i64) / 60i64
+        return "${h}h ${m}m"
+    }
+    let d = abs_sec / 86400i64
+    let h = (abs_sec % 86400i64) / 3600i64
+    "${d}d ${h}h"
+}
+
+priv fn value_preview(v: std.json.Value) -> str {
+    match v {
+        .Str { value } => value.clone()
+        _ => v.encode()
+    }
+}
+
+priv fn push_item(mut buf: std.bytes.Bytes, mut count: u64, item_json: str) {
+    if count > 0u64 { buf.push_byte(44u8) }
+    buf.push_str(item_json)
+    count += 1u64
+}
+
+priv fn copy_row(id: str, title: str, subtitle: str, copy_val: str, icon: str, acc: str) -> str {
+    "{\"id\":${json_str(id)},\"title\":${json_str(title)},\"subtitle\":${json_str(subtitle)},\"icon\":${json_str(icon)},\"accessory\":${json_str(acc)},\"actions\":[{\"id\":\"copy\",\"title\":\"Copy Value\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(copy_val)}},{\"type\":\"toast\",\"message\":\"Copied\",\"tone\":\"success\"},{\"type\":\"close\"}]}]}"
+}
+
+priv fn detail_row(id: str, title: str, subtitle: str, pretty_json: str, icon: str, acc: str) -> str {
+    let md = "# ${title}\n\n```json\n${pretty_json}\n```"
+    "{\"id\":${json_str(id)},\"title\":${json_str(title)},\"subtitle\":${json_str(subtitle)},\"icon\":${json_str(icon)},\"accessory\":${json_str(acc)},\"actions\":[{\"id\":\"inspect\",\"title\":\"View Formatted JSON\",\"effects\":[{\"type\":\"push\",\"view\":{\"type\":\"detail\",\"markdown\":${json_str(md)},\"actions\":[{\"id\":\"copy\",\"title\":\"Copy Formatted JSON\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(pretty_json)}},{\"type\":\"toast\",\"message\":\"Copied JSON\",\"tone\":\"success\"},{\"type\":\"close\"}]}]}}]},{\"id\":\"copy\",\"title\":\"Copy JSON\",\"effects\":[{\"type\":\"copy\",\"text\":${json_str(pretty_json)}},{\"type\":\"toast\",\"message\":\"Copied JSON\",\"tone\":\"success\"},{\"type\":\"close\"}]}]}"
+}
+
+priv fn empty_list(id: i64, msg: str) -> str {
+    let view = "{\"type\":\"list\",\"placeholder\":\"Paste a JWT (header.payload.signature)...\",\"empty\":${json_str(msg)},\"items\":[]}"
+    result_line(id, "{\"view\":${view}}")
+}
+
+priv fn inspect_jwt(id: i64, raw: str) -> str needs { std.sys.Clock } {
+    let trimmed = raw.trim()
+    if trimmed.is_empty() {
+        return empty_list(id, "Paste a JWT to inspect header, claims, and expiration locally")
+    }
+    // Strip optional "Bearer " prefix.
+    let token = if std.text.lower(trimmed).starts_with("bearer ") {
+        trimmed[7u64..trimmed.len()].trim()
+    } else {
+        trimmed
+    }
+    let parts = std.text.split(token, ".")
+    if parts.len() < 2u64 || parts.len() > 3u64 {
+        return empty_list(id, "Expected 2 or 3 dot-separated JWT segments")
+    }
+    let .Some(header_raw) = decode_b64url(parts[0u64]) else {
+        return empty_list(id, "Could not Base64URL-decode JWT header")
+    }
+    let .Some(payload_raw) = decode_b64url(parts[1u64]) else {
+        return empty_list(id, "Could not Base64URL-decode JWT payload")
+    }
+    let header_val = std.json.Value.parse(header_raw) catch {
+        std.json.Bad { .. } => return empty_list(id, "JWT header is not valid JSON")
+    }
+    let payload_val = std.json.Value.parse(payload_raw) catch {
+        std.json.Bad { .. } => return empty_list(id, "JWT payload is not valid JSON")
+    }
+
+    let header_pretty = std.json.format_pretty(header_raw) catch { std.json.Bad { .. } => header_raw.clone() }
+    let payload_pretty = std.json.format_pretty(payload_raw) catch { std.json.Bad { .. } => payload_raw.clone() }
+
+    let items = std.bytes.Bytes.with_capacity(2048u64)
+    let count = 0u64
+    let now_s = std.sys.Clock.wall().ns / 1_000_000_000i64
+
+    // 1. Expiration status row
+    if payload_val.get_view("exp") is .Some(exp_v) && exp_v.as_i64() is .Some(exp) {
+        let diff = exp - now_s
+        if diff >= 0i64 {
+            let msg = "Valid — expires in ${format_duration(diff)}"
+            push_item(mut items, mut count, copy_row("status", msg, "exp: ${exp}", "${exp}", "checkmark.shield", "Valid"))
+        } else {
+            let msg = "Expired ${format_duration(-diff)} ago"
+            push_item(mut items, mut count, copy_row("status", msg, "exp: ${exp}", "${exp}", "exclamationmark.triangle", "Expired"))
+        }
+    } else {
+        push_item(mut items, mut count, copy_row("status", "No expiration claim (exp)", "Token has no exp field", payload_pretty, "info.circle", "No exp"))
+    }
+
+    // 2. Header & Payload full JSON detail rows
+    let alg = opt_str(header_val, "alg") ?? "unknown"
+    let typ = opt_str(header_val, "typ") ?? "JWT"
+    push_item(mut items, mut count, detail_row("header-json", "Header (${alg} · ${typ})", "View or copy formatted header JSON", header_pretty, "doc.text", "Inspect"))
+    push_item(mut items, mut count, detail_row("payload-json", "Payload JSON", "View or copy formatted payload JSON", payload_pretty, "doc.plaintext", "Inspect"))
+
+    // 3. Individual payload claims
+    if payload_val is .Object { keys, values } {
+        for i in 0..keys.len() {
+            let k = keys[i]
+            let val_str = value_preview(values[i])
+            let sub = if k == "sub" {
+                "sub (Subject)"
+            } else if k == "iss" {
+                "iss (Issuer)"
+            } else if k == "aud" {
+                "aud (Audience)"
+            } else if k == "iat" {
+                "iat (Issued At)"
+            } else if k == "exp" {
+                "exp (Expires At)"
+            } else if k == "nbf" {
+                "nbf (Not Before)"
+            } else if k == "jti" {
+                "jti (JWT ID)"
+            } else {
+                "claim: ${k}"
+            }
+            push_item(mut items, mut count, copy_row("claim-${i}-${k}", val_str, sub, val_str, "tag", "Copy"))
+        }
+    }
+
+    // 4. Signature presence
+    let sig_msg = if parts.len() == 3u64 && !parts[2u64].is_empty() {
+        "Signature present (${parts[2u64].len()} chars, not verified)"
+    } else {
+        "Unsigned token (no signature segment)"
+    }
+    push_item(mut items, mut count, copy_row("sig", sig_msg, "Algorithm: ${alg}", if parts.len() == 3u64 { parts[2u64] } else { "" }, "signature", "Info"))
+
+    let items_str = std.text.from_utf8_lossy(items.view_of())
+    let view = "{\"type\":\"list\",\"placeholder\":\"Paste a JWT (header.payload.signature)...\",\"empty\":\"No claims\",\"items\":[${items_str}]}"
+    result_line(id, "{\"view\":${view}}")
+}
+
+priv fn handle_request(id: i64, method: str, params: std.json.Value) -> str needs { std.sys.Clock } {
+    let command = opt_str(params, "command") ?? ""
+    if command != "decode" {
+        return error_line(id, -32602, "Unknown command: ${command}")
+    }
+    if method == "open" {
+        return inspect_jwt(id, opt_str(params, "query") ?? "")
+    }
+    if method == "query" {
+        return inspect_jwt(id, opt_str(params, "text") ?? "")
+    }
+    error_line(id, -32601, "Method not found: ${method}")
+}
+
+priv fn handle_line(line: str) -> LineResult needs { std.sys.Stdio, std.sys.Clock } {
+    let trimmed = line.trim()
+    if trimmed.is_empty() { return LineResult { output: .None, stop: false } }
+    let root = std.json.Value.parse(trimmed) catch {
+        std.json.Bad { .. } => {
+            std.sys.Stdio.eprintln("jwt: ignored invalid JSON")
+            return LineResult { output: .None, stop: false }
+        }
+    }
+    if !root.is_object() { return LineResult { output: .None, stop: false } }
+    let method = opt_str(root, "method") ?? ""
+    if method.is_empty() { return LineResult { output: .None, stop: false } }
+    if method == "shutdown" { return LineResult { output: .None, stop: true } }
+    if method == "cancel" { return LineResult { output: .None, stop: false } }
+    let id_opt: Option<i64> = match root.get_view("id") {
+        .None => .None
+        .Some(v) => v.as_i64()
+    }
+    let .Some(id) = id_opt else { return LineResult { output: .None, stop: false } }
+    if method == "initialize" { return LineResult { output: .Some(result_line(id, "{}")), stop: false } }
+    let params_opt: Option<view std.json.Value> = match root.get_view("params") {
+        .None => .None
+        .Some(v) => if v.is_object() { .Some(v) } else { .None }
+    }
+    let .Some(params) = params_opt else {
+        return LineResult { output: .Some(error_line(id, -32602, "params must be an object")), stop: false }
+    }
+    LineResult { output: .Some(handle_request(id, method, params)), stop: false }
+}
+
+priv fn write_out(text: str) -> bool needs { std.sys.Stdio } {
+    let out_bytes = std.bytes.of_str(text)
+    try {
+        std.sys.Stdio.write_out(out_bytes.view_of())?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
+priv fn run() -> u8 needs { std.sys.Stdio, std.sys.Clock } {
+    let reader = std.io.StdinLineReader.new(std.io.Options.bounded(MAX_LINE_BYTES))
+    loop {
+        let next: Option<Vec<u8>> = try {
+            reader.next_line_bytes()?
+        } catch {
+            std.io.TooLong { max } => {
+                std.sys.Stdio.eprintln("jwt: ignored line larger than ${max} bytes")
+                return 1u8
+            }
+            std.sys.IoError { .. } => return 1u8
+        }
+        let .Some(raw) = next else { break }
+        let result = handle_line(std.text.from_utf8_lossy(raw.view_of()))
+        let should_stop = result.stop
+        match result.output {
+            .Some(text) => if !write_out(text) { return 1u8 }
+            .None => ()
+        }
+        if should_stop { return 0u8 }
+    }
+    0u8
+}

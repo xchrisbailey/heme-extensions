@@ -1,0 +1,24 @@
+api = 1
+id = "json-tools"
+name = "JSON Tools"
+description = "Validate, pretty-print, minify, and inspect JSON natively in Blood"
+icon = "curlybraces"
+runtime = "exec"
+entry = "bin/heme-json-tools"
+build = "blood build json_tools.main --release -o bin/heme-json-tools"
+
+[[commands]]
+id = "inspect"
+title = "Inspect JSON"
+subtitle = "Validate, pretty-print, minify, and browse JSON keys"
+keyword = "json"
+icon = "curlybraces"
+view = "list"
+filter = "extension"
+
+[[commands]]
+id = "format"
+title = "Format JSON"
+subtitle = "Paste multi-line JSON to validate and format"
+icon = "text.alignleft"
+view = "form"

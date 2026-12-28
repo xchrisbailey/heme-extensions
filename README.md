@@ -1,8 +1,8 @@
 # Heme Extensions
 
-Installable extensions for [Heme](https://heme.srcery.computer/), the native macOS launcher written in Blood.
+Installable extensions for [Heme](https://heme.srcery.computer/), the native macOS launcher written in [Blood](https://blood-lang.org/).
 
-Every extension in this repository is written in pure Lua and runs on Heme's built-in Lua host with no extra runtimes to install.
+Includes both **pure-Lua** extensions (zero dependencies, run on Heme's built-in Lua host) and **native Blood** extensions (compiled locally on install for fast file walking, fuzzy ranking, and parsing).
 
 ## Quick install
 
@@ -15,17 +15,27 @@ curl -fsSL https://raw.githubusercontent.com/xchrisbailey/heme-extensions/main/i
 Install several at once, or all of them:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/xchrisbailey/heme-extensions/main/install.sh | sh -s -- emoji dev-utils snippets
+curl -fsSL https://raw.githubusercontent.com/xchrisbailey/heme-extensions/main/install.sh | sh -s -- file-search jwt json-tools
 curl -fsSL https://raw.githubusercontent.com/xchrisbailey/heme-extensions/main/install.sh | sh -s -- --all
 ```
 
-Then open **Heme Settings (`⌘,`) → Extensions**, click **Reload** if Heme is already running, and toggle on the extensions you installed.
+For Blood extensions, `install.sh` automatically compiles the binary locally when `blood` is installed. Then open **Heme Settings (`⌘,`) → Extensions**, click **Reload** if Heme is already running, and toggle on the extensions you installed.
 
 ## Extensions
 
+### Native Blood
+
 | Extension | ID | Commands (keyword) | Description |
 |---|---|---|---|
-| **Emoji Picker** | `emoji` | Search Emoji (`emoji`) | Search and copy 200+ curated emoji by name, category, or mood |
+| **Fast File Search** | `file-search` | Search Files (`files`) | Fuzzy file search across Desktop, Documents, and Downloads with in-memory indexing |
+| **JWT Inspector** | `jwt` | Inspect JWT (`jwt`) | Decode JWT headers, payloads, and live expiration status locally |
+| **JSON Tools** | `json-tools` | Inspect JSON (`json`), Format JSON | Validate, pretty-print, minify, and browse JSON keys or arrays |
+
+### Pure Lua
+
+| Extension | ID | Commands (keyword) | Description |
+|---|---|---|---|
+| **Emoji Picker** | `emoji` | Search Emoji (`emoji`) | Search and copy 270+ curated emoji by name, category, or mood |
 | **Dev Utils** | `dev-utils` | Generate UUID & Tokens (`gen`), Encode, Decode & Hash (`enc`) | UUID v4, random hex/base64 tokens, Base64, URL encoding, SHA-256, MD5 |
 | **Snippets** | `snippets` | Search Snippets (`snip`), New Snippet | Save, search, preview, and copy reusable text snippets |
 | **SSH Hosts** | `ssh` | SSH Hosts (`ssh`) | Parse `~/.ssh/config` to launch SSH sessions or copy commands |
@@ -38,6 +48,9 @@ Then open **Heme Settings (`⌘,`) → Extensions**, click **Reload** if Heme is
 Optional per-extension settings live in `~/.config/heme/config.toml`:
 
 ```toml
+[extensions.file-search]
+roots = ["~/Desktop", "~/Documents", "~/Downloads", "~/dev"]
+
 [extensions.ssh]
 terminal = "Terminal" # or "Ghostty", "iTerm", etc.
 
@@ -47,12 +60,9 @@ zones = ["UTC", "America/Los_Angeles", "America/New_York", "Europe/London", "Asi
 
 ## Contributing
 
-1. Add a folder under `extensions/<id>/` with `extension.toml` and `main.lua` (see [Heme's extension docs](https://heme.srcery.computer/docs/extensions/)).
+1. Add a folder under `extensions/<id>/` with `extension.toml` and your Lua or Blood source (see [Heme's extension docs](https://heme.srcery.computer/docs/extensions/)).
 2. Add your extension's entry to `extensions.json`.
-3. Test it against Heme's Lua host:
-   ```sh
-   /Applications/Heme.app/Contents/MacOS/heme --extension-host lua extensions/<id>
-   ```
+3. Test Lua extensions with `/Applications/Heme.app/Contents/MacOS/heme --extension-host lua extensions/<id>`, or Blood extensions with `blood check && blood lint && blood build`.
 4. Open a pull request.
 
 ## License

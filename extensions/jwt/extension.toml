@@ -1,0 +1,17 @@
+api = 1
+id = "jwt"
+name = "JWT Inspector"
+description = "Decode JWT headers, payloads, and expiration locally in Blood"
+icon = "key.viewfinder"
+runtime = "exec"
+entry = "bin/heme-jwt"
+build = "blood build jwt_inspector.main --release -o bin/heme-jwt"
+
+[[commands]]
+id = "decode"
+title = "Inspect JWT"
+subtitle = "Decode JWT header, payload, and expiry locally"
+keyword = "jwt"
+icon = "key.viewfinder"
+view = "list"
+filter = "extension"
