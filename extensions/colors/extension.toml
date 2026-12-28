@@ -1,0 +1,16 @@
+api = 1
+id = "colors"
+name = "Colors"
+description = "Convert HEX, RGB, HSL and look up Tailwind & CSS colors"
+icon = "paintpalette"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "convert"
+title = "Color Converter & Palette"
+subtitle = "Convert #hex, rgb(), hsl() or browse Tailwind & CSS colors"
+keyword = "color"
+icon = "paintpalette"
+view = "list"
+filter = "extension"

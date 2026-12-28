@@ -1,0 +1,16 @@
+api = 1
+id = "emoji"
+name = "Emoji Picker"
+description = "Search and copy emoji by name or keyword"
+icon = "face.smiling"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "search"
+title = "Search Emoji"
+subtitle = "Find and copy emoji"
+keyword = "emoji"
+icon = "face.smiling"
+view = "list"
+filter = "heme"

@@ -1,0 +1,16 @@
+api = 1
+id = "ssh"
+name = "SSH Hosts"
+description = "Search ~/.ssh/config and launch or copy SSH sessions"
+icon = "terminal"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "hosts"
+title = "SSH Hosts"
+subtitle = "Connect to hosts from ~/.ssh/config"
+keyword = "ssh"
+icon = "terminal"
+view = "list"
+filter = "heme"

@@ -1,0 +1,25 @@
+api = 1
+id = "dev-utils"
+name = "Dev Utils"
+description = "Generate UUIDs and tokens, or encode, decode and hash text"
+icon = "wrench.and.screwdriver"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "generate"
+title = "Generate UUID & Tokens"
+subtitle = "Fresh UUID v4, random hex, base64, and passwords"
+keyword = "gen"
+icon = "dice"
+view = "list"
+filter = "heme"
+
+[[commands]]
+id = "encode"
+title = "Encode, Decode & Hash"
+subtitle = "Base64, URL encoding, SHA-256, MD5, and case transforms"
+keyword = "enc"
+icon = "number"
+view = "list"
+filter = "extension"

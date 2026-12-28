@@ -1,0 +1,23 @@
+api = 1
+id = "snippets"
+name = "Snippets"
+description = "Save, search, and copy reusable text snippets"
+icon = "doc.on.doc"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "search"
+title = "Search Snippets"
+subtitle = "Find and copy saved text snippets"
+keyword = "snip"
+icon = "doc.on.doc"
+view = "list"
+filter = "heme"
+
+[[commands]]
+id = "add"
+title = "New Snippet"
+subtitle = "Save a reusable snippet"
+icon = "plus.square"
+view = "form"

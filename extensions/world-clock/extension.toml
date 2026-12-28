@@ -1,0 +1,25 @@
+api = 1
+id = "world-clock"
+name = "World Clock & Epoch"
+description = "Check times across cities and convert Unix timestamps"
+icon = "globe"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "clock"
+title = "World Clock"
+subtitle = "Current time across major time zones"
+keyword = "time"
+icon = "globe"
+view = "list"
+filter = "heme"
+
+[[commands]]
+id = "epoch"
+title = "Epoch & Date Converter"
+subtitle = "Convert Unix timestamps or ISO-8601 dates"
+keyword = "epoch"
+icon = "clock"
+view = "list"
+filter = "extension"

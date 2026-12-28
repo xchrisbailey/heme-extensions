@@ -1,0 +1,16 @@
+api = 1
+id = "network"
+name = "Network Info"
+description = "Inspect local and public IPs, Wi-Fi, gateway, and DNS"
+icon = "network"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "info"
+title = "Network Info"
+subtitle = "Local IP, public IP, Wi-Fi, gateway, and DNS"
+keyword = "net"
+icon = "network"
+view = "list"
+filter = "heme"
