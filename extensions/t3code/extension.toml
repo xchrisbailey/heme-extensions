@@ -1,0 +1,25 @@
+api = 1
+id = "t3code"
+name = "T3 Code"
+description = "Search T3 Code threads and projects, inspect linked PRs, or jump into workspaces"
+icon = "sparkles"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "threads"
+title = "T3 Code Threads"
+subtitle = "Search active T3 Code threads and linked PRs"
+keyword = "t3"
+icon = "bubble.left.and.bubble.right"
+view = "list"
+filter = "extension"
+
+[[commands]]
+id = "projects"
+title = "T3 Code Projects"
+subtitle = "Browse T3 Code projects and their threads"
+keyword = "t3p"
+icon = "folder"
+view = "list"
+filter = "heme"

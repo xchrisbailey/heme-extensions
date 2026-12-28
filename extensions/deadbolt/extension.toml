@@ -1,0 +1,24 @@
+api = 1
+id = "deadbolt"
+name = "Deadbolt"
+description = "Search Deadbolt vault items, copy secrets or OTP codes on demand, and check vault status"
+icon = "lock.shield"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "items"
+title = "Deadbolt Vault"
+subtitle = "Search items and copy secrets or one-time codes"
+keyword = "db"
+icon = "key"
+view = "list"
+filter = "heme"
+
+[[commands]]
+id = "status"
+title = "Deadbolt Status"
+subtitle = "Check lock state, vaults, and sync status"
+keyword = "dbstatus"
+icon = "lock.shield"
+view = "detail"

@@ -48,6 +48,9 @@ For Blood extensions, `install.sh` automatically compiles the binary locally whe
 | **World Clock & Epoch** | `world-clock` | World Clock (`time`), Epoch & Date Converter (`epoch`) | Current times across cities + Unix timestamp / ISO-8601 conversion |
 | **Colors** | `colors` | Color Converter & Palette (`color`) | Convert HEX, RGB, HSL, SwiftUI `Color`, or browse Tailwind & CSS colors |
 | **Network Info** | `network` | Network Info (`net`) | Local IP, public IPv4, Wi-Fi SSID, gateway, MAC address, and DNS |
+| **OpenCode** | `opencode` | OpenCode Sessions (`oc`), OpenCode Projects (`ocp`) | Search OpenCode sessions & projects, inspect details, or resume in Terminal |
+| **T3 Code** | `t3code` | T3 Code Threads (`t3`), T3 Code Projects (`t3p`) | Search active T3 Code threads & projects, inspect linked PRs, or reveal workspaces |
+| **Deadbolt** | `deadbolt` | Deadbolt Vault (`db`), Deadbolt Status (`dbstatus`) | Search Deadbolt items, inspect masked fields, copy secrets/OTP on demand, check status |
 
 ## Configuration
 
@@ -62,6 +65,12 @@ terminal = "Terminal" # or "Ghostty", "iTerm", etc.
 
 [extensions.world-clock]
 zones = ["UTC", "America/Los_Angeles", "America/New_York", "Europe/London", "Asia/Tokyo"]
+
+[extensions.opencode]
+terminal = "Terminal" # or "Ghostty", "iTerm", etc.
+
+[extensions.deadbolt]
+# vault = "personal"
 ```
 
 ## Contributing
