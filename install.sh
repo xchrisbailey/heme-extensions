@@ -119,6 +119,18 @@ for id in $REQUESTED; do
   cp -R "$src" "$stage"
   rm -rf "$dest"
   mv "$stage" "$dest"
+  ext_ver="$(awk -v id="$id" '
+    $0 ~ "\"id\"[[:space:]]*:[[:space:]]*\"" id "\"" { found=1; next }
+    found && /"version"[[:space:]]*:/ {
+      sub(/^.*"version"[[:space:]]*:[[:space:]]*"/, "")
+      sub(/".*$/, "")
+      print
+      exit
+    }
+    found && /\}/ { exit }
+  ' "$SRC_ROOT/extensions.json" 2>/dev/null || true)"
+  [ -n "$ext_ver" ] || ext_ver="0.1.0"
+  printf '{"id":"%s","version":"%s","repo":"%s"}\n' "$id" "$ext_ver" "$REPO" > "$dest/.heme-store.json"
   INSTALLED="$INSTALLED $id"
   echo "Installed $id -> $dest"
 
