@@ -6,6 +6,8 @@
     {
       "id": "file-search",
       "name": "Fast File Search",
+      "version": "0.1.0",
+      "icon": "magnifyingglass",
       "description": "Native Blood fuzzy file search across Desktop, Documents, and Downloads with in-memory indexing and sub-millisecond ranking.",
       "category": "Productivity",
       "runtime": "blood",
@@ -17,6 +19,8 @@
     {
       "id": "jwt",
       "name": "JWT Inspector",
+      "version": "0.1.0",
+      "icon": "key.viewfinder",
       "description": "Decode JWT headers, payloads, and live expiration status 100% locally in native Blood with zero network calls.",
       "category": "Developer",
       "runtime": "blood",
@@ -28,6 +32,8 @@
     {
       "id": "json-tools",
       "name": "JSON Tools",
+      "version": "0.1.0",
+      "icon": "curlybraces",
       "description": "Validate, pretty-print, minify, and browse JSON keys or arrays natively in Blood, including a multi-line formatter form.",
       "category": "Developer",
       "runtime": "blood",
@@ -40,6 +46,8 @@
     {
       "id": "emoji",
       "name": "Emoji Picker",
+      "version": "0.1.0",
+      "icon": "face.smiling",
       "description": "Search and copy 270+ curated emoji by name, category, or mood.",
       "category": "Productivity",
       "runtime": "lua",
@@ -51,6 +59,8 @@
     {
       "id": "dev-utils",
       "name": "Dev Utils",
+      "version": "0.1.0",
+      "icon": "wrench.and.screwdriver",
       "description": "Generate UUID v4, random hex/base64/URL-safe tokens, or encode, decode, and hash text with Base64, URL encoding, SHA-256, and MD5.",
       "category": "Developer",
       "runtime": "lua",
@@ -63,6 +73,8 @@
     {
       "id": "snippets",
       "name": "Snippets",
+      "version": "0.1.0",
+      "icon": "doc.on.doc",
       "description": "Save, search, preview, and copy reusable text snippets using a built-in Heme form.",
       "category": "Productivity",
       "runtime": "lua",
@@ -75,6 +87,8 @@
     {
       "id": "ssh",
       "name": "SSH Hosts",
+      "version": "0.1.0",
+      "icon": "terminal",
       "description": "Parse ~/.ssh/config (including Include files) to launch SSH sessions in Terminal or copy commands.",
       "category": "Developer",
       "runtime": "lua",
@@ -86,6 +100,8 @@
     {
       "id": "world-clock",
       "name": "World Clock & Epoch",
+      "version": "0.1.0",
+      "icon": "globe",
       "description": "Check current times across major cities and convert Unix timestamps or ISO-8601 dates.",
       "category": "Utilities",
       "runtime": "lua",
@@ -98,6 +114,8 @@
     {
       "id": "colors",
       "name": "Colors",
+      "version": "0.1.0",
+      "icon": "paintpalette",
       "description": "Convert between HEX, RGB, HSL, and SwiftUI Color values, or browse Tailwind and CSS palettes.",
       "category": "Design",
       "runtime": "lua",
@@ -109,6 +127,8 @@
     {
       "id": "network",
       "name": "Network Info",
+      "version": "0.1.0",
+      "icon": "network",
       "description": "Inspect and copy your local IP, public IPv4, Wi-Fi SSID, default gateway, MAC address, and DNS servers.",
       "category": "Utilities",
       "runtime": "lua",

@@ -6,6 +6,12 @@ Includes both **pure-Lua** extensions (zero dependencies, run on Heme's built-in
 
 ## Quick install
 
+### Inside Heme (recommended)
+
+Open Heme, type **`store`** (or open **Settings (`⌘,`) → Extensions → Browse Store**), pick an extension, and press **Install & Enable**.
+
+### From the terminal
+
 Install any extension with one command:
 
 ```sh
