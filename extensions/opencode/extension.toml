@@ -1,0 +1,25 @@
+api = 1
+id = "opencode"
+name = "OpenCode"
+description = "Search OpenCode sessions and projects, inspect details, or resume in Terminal"
+icon = "chevron.left.forwardslash.chevron.right"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "sessions"
+title = "OpenCode Sessions"
+subtitle = "Search and resume recent OpenCode sessions"
+keyword = "oc"
+icon = "bubble.left.and.bubble.right"
+view = "list"
+filter = "extension"
+
+[[commands]]
+id = "projects"
+title = "OpenCode Projects"
+subtitle = "Browse OpenCode projects and their sessions"
+keyword = "ocp"
+icon = "folder"
+view = "list"
+filter = "heme"
