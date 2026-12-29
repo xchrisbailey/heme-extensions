@@ -1,0 +1,33 @@
+api = 1
+id = "apple-calendar"
+name = "Apple Calendar"
+description = "View today's schedule and upcoming events, join meeting links, and create events in Apple Calendar"
+icon = "calendar"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "upcoming"
+title = "Upcoming Events"
+subtitle = "Search upcoming Apple Calendar events"
+keyword = "cal"
+icon = "calendar"
+view = "list"
+filter = "heme"
+
+[[commands]]
+id = "today"
+title = "Today's Schedule"
+subtitle = "See today's Apple Calendar events"
+keyword = "today"
+icon = "calendar.badge.clock"
+view = "list"
+filter = "heme"
+
+[[commands]]
+id = "new"
+title = "New Calendar Event"
+subtitle = "Create a new event in Apple Calendar"
+keyword = "ncal"
+icon = "calendar.badge.plus"
+view = "form"

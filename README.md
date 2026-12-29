@@ -48,6 +48,8 @@ For Blood extensions, `install.sh` automatically compiles the binary locally whe
 | **World Clock & Epoch** | `world-clock` | World Clock (`time`), Epoch & Date Converter (`epoch`) | Current times across cities + Unix timestamp / ISO-8601 conversion |
 | **Colors** | `colors` | Color Converter & Palette (`color`) | Convert HEX, RGB, HSL, SwiftUI `Color`, or browse Tailwind & CSS colors |
 | **Network Info** | `network` | Network Info (`net`) | Local IP, public IPv4, Wi-Fi SSID, gateway, MAC address, and DNS |
+| **Apple Reminders** | `apple-reminders` | Reminders (`rem`), New Reminder (`nrem`), Reminder Lists (`remlists`) | View, complete, inspect, and create Apple Reminders |
+| **Apple Calendar** | `apple-calendar` | Upcoming Events (`cal`), Today's Schedule (`today`), New Calendar Event (`ncal`) | View schedule, join meeting links, and create Apple Calendar events |
 
 ## Configuration
 
@@ -62,6 +64,9 @@ terminal = "Terminal" # or "Ghostty", "iTerm", etc.
 
 [extensions.world-clock]
 zones = ["UTC", "America/Los_Angeles", "America/New_York", "Europe/London", "Asia/Tokyo"]
+
+[extensions.apple-calendar]
+days = 14
 ```
 
 ## Contributing

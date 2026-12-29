@@ -13,7 +13,11 @@
       "runtime": "blood",
       "requirements": "Blood 0.0.25 (built locally on install)",
       "commands": [
-        { "id": "search", "title": "Search Files", "keyword": "files" }
+        {
+          "id": "search",
+          "title": "Search Files",
+          "keyword": "files"
+        }
       ]
     },
     {
@@ -26,7 +30,11 @@
       "runtime": "blood",
       "requirements": "Blood 0.0.25 (built locally on install)",
       "commands": [
-        { "id": "decode", "title": "Inspect JWT", "keyword": "jwt" }
+        {
+          "id": "decode",
+          "title": "Inspect JWT",
+          "keyword": "jwt"
+        }
       ]
     },
     {
@@ -39,8 +47,16 @@
       "runtime": "blood",
       "requirements": "Blood 0.0.25 (built locally on install)",
       "commands": [
-        { "id": "inspect", "title": "Inspect JSON", "keyword": "json" },
-        { "id": "format", "title": "Format JSON", "keyword": "" }
+        {
+          "id": "inspect",
+          "title": "Inspect JSON",
+          "keyword": "json"
+        },
+        {
+          "id": "format",
+          "title": "Format JSON",
+          "keyword": ""
+        }
       ]
     },
     {
@@ -53,7 +69,11 @@
       "runtime": "lua",
       "requirements": "None (pure Lua)",
       "commands": [
-        { "id": "search", "title": "Search Emoji", "keyword": "emoji" }
+        {
+          "id": "search",
+          "title": "Search Emoji",
+          "keyword": "emoji"
+        }
       ]
     },
     {
@@ -66,8 +86,16 @@
       "runtime": "lua",
       "requirements": "None (pure Lua + macOS built-ins)",
       "commands": [
-        { "id": "generate", "title": "Generate UUID & Tokens", "keyword": "gen" },
-        { "id": "encode", "title": "Encode, Decode & Hash", "keyword": "enc" }
+        {
+          "id": "generate",
+          "title": "Generate UUID & Tokens",
+          "keyword": "gen"
+        },
+        {
+          "id": "encode",
+          "title": "Encode, Decode & Hash",
+          "keyword": "enc"
+        }
       ]
     },
     {
@@ -80,8 +108,16 @@
       "runtime": "lua",
       "requirements": "None (pure Lua)",
       "commands": [
-        { "id": "search", "title": "Search Snippets", "keyword": "snip" },
-        { "id": "add", "title": "New Snippet", "keyword": "" }
+        {
+          "id": "search",
+          "title": "Search Snippets",
+          "keyword": "snip"
+        },
+        {
+          "id": "add",
+          "title": "New Snippet",
+          "keyword": ""
+        }
       ]
     },
     {
@@ -94,7 +130,11 @@
       "runtime": "lua",
       "requirements": "~/.ssh/config",
       "commands": [
-        { "id": "hosts", "title": "SSH Hosts", "keyword": "ssh" }
+        {
+          "id": "hosts",
+          "title": "SSH Hosts",
+          "keyword": "ssh"
+        }
       ]
     },
     {
@@ -107,8 +147,16 @@
       "runtime": "lua",
       "requirements": "None (pure Lua)",
       "commands": [
-        { "id": "clock", "title": "World Clock", "keyword": "time" },
-        { "id": "epoch", "title": "Epoch & Date Converter", "keyword": "epoch" }
+        {
+          "id": "clock",
+          "title": "World Clock",
+          "keyword": "time"
+        },
+        {
+          "id": "epoch",
+          "title": "Epoch & Date Converter",
+          "keyword": "epoch"
+        }
       ]
     },
     {
@@ -121,7 +169,11 @@
       "runtime": "lua",
       "requirements": "None (pure Lua)",
       "commands": [
-        { "id": "convert", "title": "Color Converter & Palette", "keyword": "color" }
+        {
+          "id": "convert",
+          "title": "Color Converter & Palette",
+          "keyword": "color"
+        }
       ]
     },
     {
@@ -134,7 +186,65 @@
       "runtime": "lua",
       "requirements": "None (pure Lua + macOS built-ins)",
       "commands": [
-        { "id": "info", "title": "Network Info", "keyword": "net" }
+        {
+          "id": "info",
+          "title": "Network Info",
+          "keyword": "net"
+        }
+      ]
+    },
+    {
+      "id": "apple-reminders",
+      "name": "Apple Reminders",
+      "version": "0.1.0",
+      "icon": "checklist",
+      "description": "View, complete, inspect, and create Apple Reminders directly from Heme.",
+      "category": "Productivity",
+      "runtime": "lua",
+      "requirements": "macOS Reminders (Automation permission)",
+      "commands": [
+        {
+          "id": "list",
+          "title": "Reminders",
+          "keyword": "rem"
+        },
+        {
+          "id": "new",
+          "title": "New Reminder",
+          "keyword": "nrem"
+        },
+        {
+          "id": "lists",
+          "title": "Reminder Lists",
+          "keyword": "remlists"
+        }
+      ]
+    },
+    {
+      "id": "apple-calendar",
+      "name": "Apple Calendar",
+      "version": "0.1.0",
+      "icon": "calendar",
+      "description": "View today's schedule and upcoming events, join meeting links, and create events in Apple Calendar.",
+      "category": "Productivity",
+      "runtime": "lua",
+      "requirements": "macOS Calendar (Automation permission)",
+      "commands": [
+        {
+          "id": "upcoming",
+          "title": "Upcoming Events",
+          "keyword": "cal"
+        },
+        {
+          "id": "today",
+          "title": "Today's Schedule",
+          "keyword": "today"
+        },
+        {
+          "id": "new",
+          "title": "New Calendar Event",
+          "keyword": "ncal"
+        }
       ]
     }
   ]

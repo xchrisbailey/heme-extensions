@@ -1,0 +1,33 @@
+api = 1
+id = "apple-reminders"
+name = "Apple Reminders"
+description = "View, complete, inspect, and create Apple Reminders directly from Heme"
+icon = "checklist"
+runtime = "lua"
+entry = "main.lua"
+
+[[commands]]
+id = "list"
+title = "Reminders"
+subtitle = "Search and complete Apple Reminders"
+keyword = "rem"
+icon = "checklist"
+view = "list"
+filter = "heme"
+
+[[commands]]
+id = "new"
+title = "New Reminder"
+subtitle = "Create a new Apple Reminder"
+keyword = "nrem"
+icon = "plus.circle"
+view = "form"
+
+[[commands]]
+id = "lists"
+title = "Reminder Lists"
+subtitle = "Browse Apple Reminders by list"
+keyword = "remlists"
+icon = "list.bullet"
+view = "list"
+filter = "heme"
