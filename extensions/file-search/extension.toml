@@ -7,6 +7,9 @@ runtime = "exec"
 entry = "bin/heme-file-search"
 build = "blood build file_search.main --release -o bin/heme-file-search"
 
+[permissions]
+read = ["~/Desktop", "~/Documents", "~/Downloads", "$setting:roots"]
+
 [[commands]]
 id = "search"
 title = "Search Files"

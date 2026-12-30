@@ -13,12 +13,15 @@ name = "Demo"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+run = ["/bin/sh"]
+
 [[commands]]
 id = "go"
 title = "Go"
 keyword = "go"
 """
-BLOOD_TOML = LUA_TOML.replace('"lua"', '"exec"').replace(
+BLOOD_TOML = LUA_TOML.replace('run = ["/bin/sh"]\n', "").replace('"lua"', '"exec"').replace(
     'entry = "main.lua"', 'entry = "bin/demo"\nbuild = "blood build demo.main --release -o bin/demo"'
 )
 LUA = """local SCRIPT = [[echo "$1"]]
@@ -32,14 +35,14 @@ end
 def catalog(**changes):
     entry = {
         "id": "demo", "name": "Demo", "version": "0.1.0", "icon": "star", "description": "Demo", "category": "Utilities",
-        "runtime": "lua", "requirements": "None", "commands": [{"id": "go", "title": "Go", "keyword": "go"}],
+        "runtime": "lua", "requirements": "None", "permissions": {"run": ["/bin/sh"]}, "commands": [{"id": "go", "title": "Go", "keyword": "go"}],
     }
     return json.dumps({**checks.CATALOG_REPO, "extensions": [{**entry, **changes}]})
 
 
 GOOD = {"extensions.json": catalog(), "extensions/demo/extension.toml": LUA_TOML, "extensions/demo/main.lua": LUA}
 BLOOD = {
-    "extensions.json": catalog(runtime="blood"),
+    "extensions.json": catalog(runtime="blood", permissions={}),
     "extensions/demo/extension.toml": BLOOD_TOML,
     "extensions/demo/package.blood": "Package { deps: [] }",
     "extensions/demo/main.lua": None,
@@ -156,7 +159,7 @@ class StaticChecks(unittest.TestCase):
                 # JSON arrays, strings and booleans are also valid TOML.
                 table = "[permissions]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in permissions.items())
                 self.write({
-                    toml: LUA_TOML.replace("[[commands]]", table + "\n[[commands]]"),
+                    toml: LUA_TOML.replace('[permissions]\nrun = ["/bin/sh"]\n', table),
                     "extensions/demo/main.lua": lua,
                     "extensions.json": catalog(permissions=permissions),
                 })
@@ -166,15 +169,19 @@ class StaticChecks(unittest.TestCase):
         permissions = {"run": ["/bin/sh"], "terminal": ["ssh"], "launch": ["$setting:app", "Demo (Beta)", "obsidian:"]}
         table = "[permissions]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in permissions.items())
         self.write({
-            "extensions/demo/extension.toml": LUA_TOML.replace("\n[[commands]]", f"\n{table}\n[[commands]]"),
+            "extensions/demo/extension.toml": LUA_TOML.replace('[permissions]\nrun = ["/bin/sh"]\n', table),
             "extensions/demo/main.lua": LUA + 'local e = { { type = "terminal", args = { "ssh" } }, { type = "launch", app = "Demo (Beta)" }, "obsidian://open" }',
             "extensions.json": catalog(permissions=permissions),
         })
         self.assertEqual(self.errors(), "")
 
     def test_catalog_must_show_the_same_permissions(self):
-        self.write({"extensions.json": catalog(permissions={"run": ["/bin/sh"]})})
+        self.write({"extensions.json": catalog(permissions={})})
         self.assertIn("permissions does not match", self.errors())
+
+    def test_permissions_are_required(self):
+        self.write({"extensions/demo/extension.toml": LUA_TOML.replace('[permissions]\nrun = ["/bin/sh"]\n', "")})
+        self.assertIn("Add a [permissions] table", self.errors())
 
     def test_rejects_symlinks(self):
         os.symlink("/etc/passwd", self.root / "extensions/demo/notes.md")

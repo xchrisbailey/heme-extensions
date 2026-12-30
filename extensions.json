@@ -6,12 +6,20 @@
     {
       "id": "file-search",
       "name": "Fast File Search",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "magnifyingglass",
       "description": "Native Blood fuzzy file search across Desktop, Documents, and Downloads with in-memory indexing and sub-millisecond ranking.",
       "category": "Productivity",
       "runtime": "blood",
       "requirements": "Blood 0.0.25 (built locally on install)",
+      "permissions": {
+        "read": [
+          "~/Desktop",
+          "~/Documents",
+          "~/Downloads",
+          "$setting:roots"
+        ]
+      },
       "commands": [
         {
           "id": "search",
@@ -23,12 +31,13 @@
     {
       "id": "jwt",
       "name": "JWT Inspector",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "key.viewfinder",
       "description": "Decode JWT headers, payloads, and live expiration status 100% locally in native Blood with zero network calls.",
       "category": "Developer",
       "runtime": "blood",
       "requirements": "Blood 0.0.25 (built locally on install)",
+      "permissions": {},
       "commands": [
         {
           "id": "decode",
@@ -40,12 +49,13 @@
     {
       "id": "json-tools",
       "name": "JSON Tools",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "curlybraces",
       "description": "Validate, pretty-print, minify, and browse JSON keys or arrays natively in Blood, including a multi-line formatter form.",
       "category": "Developer",
       "runtime": "blood",
       "requirements": "Blood 0.0.25 (built locally on install)",
+      "permissions": {},
       "commands": [
         {
           "id": "inspect",
@@ -62,12 +72,13 @@
     {
       "id": "emoji",
       "name": "Emoji Picker",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "face.smiling",
       "description": "Search and copy 270+ curated emoji by name, category, or mood.",
       "category": "Productivity",
       "runtime": "lua",
       "requirements": "None (pure Lua)",
+      "permissions": {},
       "commands": [
         {
           "id": "search",
@@ -79,12 +90,20 @@
     {
       "id": "dev-utils",
       "name": "Dev Utils",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "wrench.and.screwdriver",
       "description": "Generate UUID v4, random hex/base64/URL-safe tokens, or encode, decode, and hash text with Base64, URL encoding, SHA-256, and MD5.",
       "category": "Developer",
       "runtime": "lua",
       "requirements": "None (pure Lua + macOS built-ins)",
+      "permissions": {
+        "run": [
+          "/usr/bin/uuidgen",
+          "/usr/bin/openssl",
+          "/usr/bin/shasum",
+          "/sbin/md5"
+        ]
+      },
       "commands": [
         {
           "id": "generate",
@@ -101,12 +120,13 @@
     {
       "id": "snippets",
       "name": "Snippets",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "doc.on.doc",
       "description": "Save, search, preview, and copy reusable text snippets using a built-in Heme form.",
       "category": "Productivity",
       "runtime": "lua",
       "requirements": "None (pure Lua)",
+      "permissions": {},
       "commands": [
         {
           "id": "search",
@@ -123,12 +143,23 @@
     {
       "id": "ssh",
       "name": "SSH Hosts",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "icon": "terminal",
       "description": "Parse ~/.ssh/config (including Include files) to launch SSH sessions in Terminal or copy commands.",
       "category": "Developer",
       "runtime": "lua",
       "requirements": "~/.ssh/config",
+      "permissions": {
+        "read": [
+          "~/.ssh",
+          "~/.ssh/config",
+          "~/.orbstack/ssh/config",
+          "~/.colima/ssh_config"
+        ],
+        "terminal": [
+          "ssh"
+        ]
+      },
       "commands": [
         {
           "id": "hosts",
@@ -140,12 +171,19 @@
     {
       "id": "world-clock",
       "name": "World Clock & Epoch",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "icon": "globe",
       "description": "Check current times across major cities and convert Unix timestamps or ISO-8601 dates.",
       "category": "Utilities",
       "runtime": "lua",
       "requirements": "None (pure Lua)",
+      "permissions": {
+        "run": [
+          "/bin/date",
+          "/bin/sh",
+          "/usr/bin/env"
+        ]
+      },
       "commands": [
         {
           "id": "clock",
@@ -162,12 +200,13 @@
     {
       "id": "colors",
       "name": "Colors",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "paintpalette",
       "description": "Convert between HEX, RGB, HSL, and SwiftUI Color values, or browse Tailwind and CSS palettes.",
       "category": "Design",
       "runtime": "lua",
       "requirements": "None (pure Lua)",
+      "permissions": {},
       "commands": [
         {
           "id": "convert",
@@ -179,12 +218,24 @@
     {
       "id": "network",
       "name": "Network Info",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "network",
       "description": "Inspect and copy your local IP, public IPv4, Wi-Fi SSID, default gateway, MAC address, and DNS servers.",
       "category": "Utilities",
       "runtime": "lua",
       "requirements": "None (pure Lua + macOS built-ins)",
+      "permissions": {
+        "run": [
+          "/bin/hostname",
+          "/sbin/route",
+          "/usr/sbin/ipconfig",
+          "/usr/sbin/networksetup",
+          "/usr/sbin/scutil"
+        ],
+        "http": [
+          "api.ipify.org"
+        ]
+      },
       "commands": [
         {
           "id": "info",
@@ -196,12 +247,33 @@
     {
       "id": "opencode",
       "name": "OpenCode",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "icon": "chevron.left.forwardslash.chevron.right",
       "description": "Search OpenCode sessions and projects from its local SQLite database, inspect token/diff details, or resume in Terminal.",
       "category": "Developer",
       "runtime": "lua",
       "requirements": "OpenCode (~/.local/share/opencode/opencode.db)",
+      "permissions": {
+        "read": [
+          "~/.local/share/opencode",
+          "$env:XDG_DATA_HOME/opencode",
+          "$setting:db_path"
+        ],
+        "run": [
+          "/usr/bin/sqlite3"
+        ],
+        "env": [
+          "XDG_DATA_HOME"
+        ],
+        "terminal": [
+          "opencode"
+        ],
+        "launch": [
+          "$setting:app",
+          "OpenCode",
+          "OpenCode Dev"
+        ]
+      },
       "commands": [
         {
           "id": "sessions",
@@ -218,12 +290,26 @@
     {
       "id": "t3code",
       "name": "T3 Code",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "sparkles",
       "description": "Search active T3 Code threads and projects, inspect linked GitHub PRs, and jump into workspaces.",
       "category": "Developer",
       "runtime": "lua",
       "requirements": "T3 Code (~/.t3/userdata/statev2.sqlite)",
+      "permissions": {
+        "read": [
+          "~/.t3/userdata",
+          "$setting:db_path"
+        ],
+        "run": [
+          "/usr/bin/sqlite3"
+        ],
+        "launch": [
+          "$setting:app",
+          "T3 Code (Beta)",
+          "T3 Code"
+        ]
+      },
       "commands": [
         {
           "id": "threads",
@@ -240,12 +326,15 @@
     {
       "id": "deadbolt",
       "name": "Deadbolt",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "lock.shield",
       "description": "Search Deadbolt vault items, inspect masked fields, copy secrets or one-time codes on demand, and check vault status.",
       "category": "Utilities",
       "runtime": "lua",
       "requirements": "Deadbolt CLI (deadbolt)",
+      "permissions": {
+        "full_access": "Runs the Deadbolt command line tool, which needs your vault"
+      },
       "commands": [
         {
           "id": "items",

@@ -6,6 +6,9 @@ icon = "wrench.and.screwdriver"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+run = ["/usr/bin/uuidgen", "/usr/bin/openssl", "/usr/bin/shasum", "/sbin/md5"]
+
 [[commands]]
 id = "generate"
 title = "Generate UUID & Tokens"

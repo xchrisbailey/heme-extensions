@@ -6,6 +6,8 @@ icon = "face.smiling"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+
 [[commands]]
 id = "search"
 title = "Search Emoji"

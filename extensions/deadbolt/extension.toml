@@ -6,6 +6,9 @@ icon = "lock.shield"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+full_access = "Runs the Deadbolt command line tool, which needs your vault"
+
 [[commands]]
 id = "items"
 title = "Deadbolt Vault"

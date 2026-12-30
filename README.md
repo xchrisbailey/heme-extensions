@@ -57,17 +57,14 @@ For Blood extensions, `install.sh` automatically compiles the binary locally whe
 Optional per-extension settings live in `~/.config/heme/config.toml`:
 
 ```toml
+# Above every [section]. Used by SSH Hosts and OpenCode.
+terminal = "Terminal" # or "Ghostty", "iTerm", etc.
+
 [extensions.file-search]
 roots = ["~/Desktop", "~/Documents", "~/Downloads", "~/dev"]
 
-[extensions.ssh]
-terminal = "Terminal" # or "Ghostty", "iTerm", etc.
-
 [extensions.world-clock]
 zones = ["UTC", "America/Los_Angeles", "America/New_York", "Europe/London", "Asia/Tokyo"]
-
-[extensions.opencode]
-terminal = "Terminal" # or "Ghostty", "iTerm", etc.
 
 [extensions.deadbolt]
 # vault = "personal"
@@ -97,7 +94,7 @@ heme.run({ cmd = "/bin/sh", args = { "-c", 'echo "$1"', "sh", text } })
 
 ### Permissions
 
-An extension can declare what it uses in `extension.toml`, above the first `[[commands]]`:
+Every extension declares what it uses in `extension.toml`, above the first `[[commands]]`:
 
 ```toml
 [permissions]

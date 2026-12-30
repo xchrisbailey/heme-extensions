@@ -7,6 +7,8 @@ runtime = "exec"
 entry = "bin/heme-jwt"
 build = "blood build jwt_inspector.main --release -o bin/heme-jwt"
 
+[permissions]
+
 [[commands]]
 id = "decode"
 title = "Inspect JWT"
