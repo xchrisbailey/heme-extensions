@@ -48,6 +48,9 @@ For Blood extensions, `install.sh` automatically compiles the binary locally whe
 | **World Clock & Epoch** | `world-clock` | World Clock (`time`), Epoch & Date Converter (`epoch`) | Current times across cities + Unix timestamp / ISO-8601 conversion |
 | **Colors** | `colors` | Color Converter & Palette (`color`) | Convert HEX, RGB, HSL, SwiftUI `Color`, or browse Tailwind & CSS colors |
 | **Network Info** | `network` | Network Info (`net`) | Local IP, public IPv4, Wi-Fi SSID, gateway, MAC address, and DNS |
+| **OpenCode** | `opencode` | OpenCode Sessions (`oc`), OpenCode Projects (`ocp`) | Search OpenCode sessions & projects, inspect details, or resume in Terminal |
+| **T3 Code** | `t3code` | T3 Code Threads (`t3`), T3 Code Projects (`t3p`) | Search active T3 Code threads & projects, inspect linked PRs, or reveal workspaces |
+| **Deadbolt** | `deadbolt` | Deadbolt Vault (`db`), Deadbolt Status (`dbstatus`) | Search Deadbolt items, inspect masked fields, copy secrets/OTP on demand, check status |
 | **Apple Reminders** | `apple-reminders` | Reminders (`rem`), New Reminder (`nrem`), Reminder Lists (`remlists`) | View, complete, inspect, and create Apple Reminders |
 | **Apple Calendar** | `apple-calendar` | Upcoming Events (`cal`), Today's Schedule (`today`), New Calendar Event (`ncal`) | View schedule, join meeting links, and create Apple Calendar events |
 
@@ -65,16 +68,39 @@ terminal = "Terminal" # or "Ghostty", "iTerm", etc.
 [extensions.world-clock]
 zones = ["UTC", "America/Los_Angeles", "America/New_York", "Europe/London", "Asia/Tokyo"]
 
+[extensions.opencode]
+terminal = "Terminal" # or "Ghostty", "iTerm", etc.
+
+[extensions.deadbolt]
+# vault = "personal"
+
 [extensions.apple-calendar]
 days = 14
 ```
 
 ## Contributing
 
+Only Lua and Blood extensions are accepted.
+
 1. Add a folder under `extensions/<id>/` with `extension.toml` and your Lua or Blood source (see [Heme's extension docs](https://heme.srcery.computer/docs/extensions/)).
-2. Add your extension's entry to `extensions.json`.
-3. Test Lua extensions with `/Applications/Heme.app/Contents/MacOS/heme --extension-host lua extensions/<id>`, or Blood extensions with `blood check && blood lint && blood build`.
+2. Add your extension's entry to `extensions.json`. When you change an existing extension, raise its `version` there, or users are not offered the update.
+3. Run the same checks as CI. They need Python 3.11 or later, Heme in `/Applications`, and `blood` for Blood extensions:
+
+   ```sh
+   python3 scripts/check_extensions.py static --base origin/main
+   python3 scripts/check_extensions.py run
+   ```
+
+   `run` builds and starts every extension on your Mac, so read code you did not write first.
 4. Open a pull request.
+
+If you run a script with `sh -c` or `osascript -e`, keep the script a fixed string and pass data as separate arguments:
+
+```lua
+heme.run({ cmd = "/bin/sh", args = { "-c", 'echo "$1"', "sh", text } })
+```
+
+The checks catch mistakes and point out code that needs a closer look. They cannot prove that an extension is safe, so a person still reviews every pull request.
 
 ## License
 

@@ -1,0 +1,73 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  # Never pull_request_target: this job builds and runs code from the pull request.
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BLOOD_VERSION: 0.0.25
+  BLOOD_SHA256: d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566
+  HEME_VERSION: 0.3.4
+  HEME_SHA256: 9b3f73bbf2beae17d9b081c699a21073e3c36ffbc4755366631a70fa3811add8
+
+jobs:
+  extensions:
+    # The ruleset on main requires this name.
+    name: Extension checks
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # The merge commit and its parents; HEAD^1 is the base branch.
+          fetch-depth: 2
+          persist-credentials: false
+
+      # The base branch's copy decides, so a pull request cannot loosen the rules it is checked against.
+      - name: Check files, manifests, versions and scripts
+        run: |
+          set -euo pipefail
+          script=scripts/check_extensions.py
+          policy="$RUNNER_TEMP/check_extensions.py"
+          if git cat-file -e "HEAD^1:$script" 2>/dev/null; then
+            git show "HEAD^1:$script" > "$policy"
+          else
+            cp "$script" "$policy"
+          fi
+          python3 -I "$policy" static --base HEAD^1
+          if ! cmp -s "$script" "$policy"; then
+            echo "This change edits the checks, so its own version must pass too."
+            python3 -I "$script" static --base HEAD^1
+          fi
+
+      # Everything below may run code from the pull request.
+      - name: Test the checks
+        run: python3 -B scripts/test_check_extensions.py
+
+      - name: Install Blood and Heme
+        run: |
+          set -euo pipefail
+          fetch() {
+            curl -fsSL --retry 3 "$1" -o "$2"
+            echo "$3  $2" | shasum -a 256 -c -
+          }
+          cd "$RUNNER_TEMP"
+          fetch "https://github.com/anomalyco/blood/releases/download/v${BLOOD_VERSION}/blood-${BLOOD_VERSION}-macos-arm64.tar.gz" blood.tar.gz "$BLOOD_SHA256"
+          fetch "https://github.com/xchrisbailey/heme/releases/download/v${HEME_VERSION}/Heme-${HEME_VERSION}-arm64.zip" heme.zip "$HEME_SHA256"
+          mkdir blood heme
+          tar -xzf blood.tar.gz -C blood
+          ditto -x -k heme.zip heme
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+
+      - name: Build and start every extension
+        run: python3 -I scripts/check_extensions.py run --heme "$RUNNER_TEMP/heme/Heme.app/Contents/MacOS/heme"

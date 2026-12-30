@@ -90,24 +90,42 @@ local function load_hosts()
   return dedup, config_path
 end
 
-local function open_in_terminal(alias)
-  local terminal = type(heme.settings) == "table" and type(heme.settings.terminal) == "string" and heme.settings.terminal or "Terminal"
-  local safe_alias = alias:gsub("'", "'\\''")
-  local cmd = "ssh '" .. safe_alias .. "'"
+-- Quoted for pasting into a shell. Control characters are escaped so they cannot act as key presses.
+local function shell_quote(text)
+  if text:find("%c") then
+    return "$'" .. text:gsub("[\\']", "\\%0"):gsub("%c", function(c) return string.format("\\%03o", c:byte()) end) .. "'"
+  end
+  if text:find("^[%w_@%%+:,./][%w_@%%+:,./-]*$") then return text end
+  return "'" .. text:gsub("'", "'\\''") .. "'"
+end
 
+-- Kept constant: the alias is passed as an argument, so it can never become script code.
+local TERMINAL_SCRIPT = [[
+on run argv
+  tell application "Terminal"
+    activate
+    do script "ssh -- " & quoted form of (item 1 of argv)
+  end tell
+end run]]
+
+local function open_in_terminal(alias)
+  -- Terminal types the command into a shell, where a character like Ctrl-U would escape the quotes.
+  if alias:find("%c") then
+    return nil, "Host alias contains control characters"
+  end
+  local terminal = type(heme.settings) == "table" and type(heme.settings.terminal) == "string" and heme.settings.terminal or "Terminal"
+
+  local run
   if terminal == "Terminal" then
-    local script = string.format(
-      'tell application "Terminal"\nactivate\ndo script "%s"\nend tell',
-      cmd:gsub("\\", "\\\\"):gsub('"', '\\"')
-    )
-    local res, err = heme.run({ cmd = "/usr/bin/osascript", args = { "-e", script }, timeout = 10 })
-    if not res or res.status ~= 0 then
-      return nil, err or (res and res.stderr) or "Failed to launch Terminal"
-    end
-    return true
+    run = { cmd = "/usr/bin/osascript", args = { "-e", TERMINAL_SCRIPT, "--", alias }, timeout = 10 }
+  elseif terminal:lower() == "ghostty" then
+    -- Ghostty does not handle ssh:// links, and ignores --args without -n when it is already open.
+    run = { cmd = "/usr/bin/open", args = { "-na", terminal, "--args", "-e", "/usr/bin/ssh", "--", alias }, timeout = 10 }
+  else
+    run = { cmd = "/usr/bin/open", args = { "-a", terminal, "ssh://" .. alias }, timeout = 10 }
   end
 
-  local res, err = heme.run({ cmd = "/usr/bin/open", args = { "-a", terminal, "ssh://" .. alias }, timeout = 10 })
+  local res, err = heme.run(run)
   if not res or res.status ~= 0 then
     return nil, err or (res and res.stderr) or ("Failed to launch " .. terminal)
   end
@@ -140,7 +158,7 @@ function open(command, q)
     if h.port and h.port ~= "22" then
       sub = sub .. ":" .. h.port
     end
-    local ssh_cmd = "ssh " .. h.alias
+    local ssh_cmd = (h.alias:sub(1, 1) == "-" and "ssh -- " or "ssh ") .. shell_quote(h.alias)
     items[i] = {
       id = h.alias,
       title = h.alias,

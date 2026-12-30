@@ -123,7 +123,7 @@
     {
       "id": "ssh",
       "name": "SSH Hosts",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "terminal",
       "description": "Parse ~/.ssh/config (including Include files) to launch SSH sessions in Terminal or copy commands.",
       "category": "Developer",
@@ -140,7 +140,7 @@
     {
       "id": "world-clock",
       "name": "World Clock & Epoch",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "globe",
       "description": "Check current times across major cities and convert Unix timestamps or ISO-8601 dates.",
       "category": "Utilities",
@@ -190,6 +190,72 @@
           "id": "info",
           "title": "Network Info",
           "keyword": "net"
+        }
+      ]
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "version": "0.1.1",
+      "icon": "chevron.left.forwardslash.chevron.right",
+      "description": "Search OpenCode sessions and projects from its local SQLite database, inspect token/diff details, or resume in Terminal.",
+      "category": "Developer",
+      "runtime": "lua",
+      "requirements": "OpenCode (~/.local/share/opencode/opencode.db)",
+      "commands": [
+        {
+          "id": "sessions",
+          "title": "OpenCode Sessions",
+          "keyword": "oc"
+        },
+        {
+          "id": "projects",
+          "title": "OpenCode Projects",
+          "keyword": "ocp"
+        }
+      ]
+    },
+    {
+      "id": "t3code",
+      "name": "T3 Code",
+      "version": "0.1.0",
+      "icon": "sparkles",
+      "description": "Search active T3 Code threads and projects, inspect linked GitHub PRs, and jump into workspaces.",
+      "category": "Developer",
+      "runtime": "lua",
+      "requirements": "T3 Code (~/.t3/userdata/statev2.sqlite)",
+      "commands": [
+        {
+          "id": "threads",
+          "title": "T3 Code Threads",
+          "keyword": "t3"
+        },
+        {
+          "id": "projects",
+          "title": "T3 Code Projects",
+          "keyword": "t3p"
+        }
+      ]
+    },
+    {
+      "id": "deadbolt",
+      "name": "Deadbolt",
+      "version": "0.1.0",
+      "icon": "lock.shield",
+      "description": "Search Deadbolt vault items, inspect masked fields, copy secrets or one-time codes on demand, and check vault status.",
+      "category": "Utilities",
+      "runtime": "lua",
+      "requirements": "Deadbolt CLI (deadbolt)",
+      "commands": [
+        {
+          "id": "items",
+          "title": "Deadbolt Vault",
+          "keyword": "db"
+        },
+        {
+          "id": "status",
+          "title": "Deadbolt Status",
+          "keyword": "dbstatus"
         }
       ]
     },
