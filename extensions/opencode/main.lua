@@ -53,8 +53,13 @@ local function sql_like(word)
   return sql_quote("%" .. word:gsub("[\\%%_]", "\\%0") .. "%") .. " escape '\\'"
 end
 
+-- Quoted for pasting into a shell. Control characters are escaped so they cannot act as key presses.
 local function shell_quote(text)
-  return "'" .. tostring(text):gsub("'", "'\\''") .. "'"
+  text = tostring(text)
+  if text:find("%c") then
+    return "$'" .. text:gsub("[\\']", "\\%0"):gsub("%c", function(c) return string.format("\\%03o", c:byte()) end) .. "'"
+  end
+  return "'" .. text:gsub("'", "'\\''") .. "'"
 end
 
 local function query_db(sql)
@@ -140,24 +145,45 @@ local function setup_page()
   }
 end
 
-local function open_in_terminal(cmd_str)
+-- Kept constant: the folder and session id are passed as arguments, so they can never become script code.
+local TERMINAL_SCRIPT = [[
+on run argv
+  set cmd to "opencode"
+  if item 2 of argv is not "" then set cmd to cmd & " -s " & quoted form of (item 2 of argv)
+  if item 1 of argv is not "" then set cmd to "cd " & quoted form of (item 1 of argv) & " && " & cmd
+  tell application "Terminal"
+    activate
+    do script cmd
+  end tell
+end run]]
+
+local SHELL_SCRIPT = [[
+if [ -n "$1" ]; then cd "$1" || exit; fi
+if [ -n "$2" ]; then exec opencode -s "$2"; fi
+exec opencode]]
+
+local function open_in_terminal(dir, session_id)
+  dir = type(dir) == "string" and dir or ""
+  session_id = session_id or ""
+  -- Terminal types the command into a shell, where a character like Ctrl-U would escape the quotes.
+  if dir:find("%c") or session_id:find("%c") then
+    return nil, "Project folder or session ID contains control characters"
+  end
   local terminal = type(heme.settings) == "table" and type(heme.settings.terminal) == "string" and heme.settings.terminal ~= "" and heme.settings.terminal or "Terminal"
 
+  local run
   if terminal == "Terminal" then
-    local escaped = cmd_str:gsub("\\", "\\\\"):gsub('"', '\\"')
-    local script = 'tell application "Terminal"\nactivate\ndo script "' .. escaped .. '"\nend tell'
-    local res, err = heme.run({ cmd = "/usr/bin/osascript", args = { "-e", script }, timeout = 10 })
-    if not res or res.status ~= 0 then
-      return nil, err or (res and trim(res.stderr)) or "Failed to launch Terminal"
-    end
-    return true
+    run = { cmd = "/usr/bin/osascript", args = { "-e", TERMINAL_SCRIPT, "--", dir, session_id }, timeout = 10 }
+  else
+    -- Without -n, open drops --args when the terminal is already running.
+    run = {
+      cmd = "/usr/bin/open",
+      args = { "-na", terminal, "--args", "-e", "/bin/sh", "-lc", SHELL_SCRIPT, "sh", dir, session_id },
+      timeout = 10,
+    }
   end
 
-  local res, err = heme.run({
-    cmd = "/usr/bin/open",
-    args = { "-a", terminal, "--args", "-e", "/bin/sh", "-lc", cmd_str },
-    timeout = 10,
-  })
+  local res, err = heme.run(run)
   if not res or res.status ~= 0 then
     return nil, err or (res and trim(res.stderr)) or ("Failed to launch " .. terminal)
   end
@@ -471,7 +497,7 @@ function action(command, act, item)
     if not row then
       return { effects = { { type = "toast", message = err or "Session not found", tone = "error" } } }
     end
-    local ok, term_err = open_in_terminal(session_cmd(row))
+    local ok, term_err = open_in_terminal(row.directory, row.id)
     if not ok then
       return { effects = { { type = "toast", message = term_err, tone = "error" } } }
     end
@@ -513,7 +539,7 @@ function action(command, act, item)
     if proj_dir == "" then
       return { effects = { { type = "toast", message = "Project has no directory", tone = "error" } } }
     end
-    local ok, term_err = open_in_terminal("cd " .. shell_quote(proj_dir) .. " && opencode")
+    local ok, term_err = open_in_terminal(proj_dir)
     if not ok then
       return { effects = { { type = "toast", message = term_err, tone = "error" } } }
     end

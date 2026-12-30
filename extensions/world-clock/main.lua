@@ -55,18 +55,23 @@ local function get_zones()
   return DEFAULT_ZONES
 end
 
+-- Prints one line per time zone. Kept constant: zones come from user settings and are passed as arguments.
+local CLOCK_SCRIPT = [[
+for tz do
+  TZ="$tz" /bin/date -r "$0" "+%H:%M|%a %b %d|%Z (%z)|%Y-%m-%dT%H:%M:%S%z"
+done]]
+
 local function clock_view()
   local now = math.floor(heme.now())
   local zones = get_zones()
   local items = {}
 
   -- Batch all timezones in a single /bin/sh invocation to keep latency tiny.
-  local script_lines = {}
+  local args = { "-c", CLOCK_SCRIPT, tostring(now) }
   for i = 1, #zones do
-    local tz = zones[i].tz:gsub("'", "")
-    script_lines[i] = string.format("TZ='%s' /bin/date -r %d '+%%H:%%M|%%a %%b %%d|%%Z (%%z)|%%Y-%%m-%%dT%%H:%%M:%%S%%z'", tz, now)
+    args[#args + 1] = zones[i].tz
   end
-  local res = heme.run({ cmd = "/bin/sh", args = { "-c", table.concat(script_lines, "\n") }, timeout = 5 })
+  local res = heme.run({ cmd = "/bin/sh", args = args, timeout = 5 })
   local lines = {}
   if res and res.status == 0 and res.stdout then
     for line in (res.stdout .. "\n"):gmatch("([^\r\n]*)\r?\n") do
