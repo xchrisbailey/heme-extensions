@@ -128,7 +128,7 @@ class StaticChecks(unittest.TestCase):
             "matches the code": ({"run": ["/bin/sh"]}, LUA, ""),
             "program not declared": ({}, LUA, "Uses '/bin/sh' without declaring it under run"),
             "program inside a script": ({"run": ["/bin/sh"]}, LUA.replace("echo", "/usr/bin/security"), "Uses '/usr/bin/security'"),
-            "declared but unused": ({"run": ["/bin/sh", "/usr/bin/open"]}, LUA, "the code never names it"),
+            "declared but unused": ({"run": ["/bin/sh", "/bin/date"]}, LUA, "the code never names it"),
             "site not declared": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + '-- a.example.com\nheme.http({ url = "https://b.example.com/x" })\n', "Uses 'b.example.com'"),
             "site after an @": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + 'heme.http({ url = "https://a.example.com@evil.test/" })\n', "Uses 'a.example.com@evil.test'"),
             "site after a password": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + 'heme.http({ url = "https://a.example.com:1@evil.test/" })\n', "Uses 'a.example.com:1@evil.test'"),
@@ -138,6 +138,13 @@ class StaticChecks(unittest.TestCase):
             "full access": ({"full_access": "Runs a password manager"}, LUA, ""),
             "full access without a reason": ({"full_access": ""}, LUA, "must be a reason"),
             "full access and more": ({"full_access": "Runs a password manager", "run": ["/bin/sh"]}, LUA, "list nothing else"),
+            "open": ({"run": ["/bin/sh", "/usr/bin/open"]}, LUA, "does not work within limits"),
+            "terminal": ({"run": ["/bin/sh"], "terminal": ["ssh -v"]}, LUA, "name or full path of a program"),
+            "file links": ({"run": ["/bin/sh"], "launch": ["file:"]}, LUA, "is not allowed"),
+            "app path": ({"run": ["/bin/sh"], "launch": ["/Applications/Demo.app"]}, LUA, "must be the name of an app"),
+            "undeclared terminal": ({"run": ["/bin/sh"]}, LUA + 'local e = { type = "terminal", args = { "ssh" } }', "without declaring it under terminal"),
+            "undeclared launch": ({"run": ["/bin/sh"]}, LUA + 'local e = { type = "launch", app = "Demo" }', "without declaring it under launch"),
+            "unused app": ({"run": ["/bin/sh"], "launch": ["Demo"]}, LUA, "never names it"),
             "unknown permission": ({"run": ["/bin/sh"], "reads": []}, LUA, "Unknown permission 'reads'"),
             "whole home folder": ({"run": ["/bin/sh"], "read": ["~/"]}, LUA, "plain path"),
             "whole Library": ({"run": ["/bin/sh"], "read": ["~/library"]}, LUA, "too broad"),
@@ -157,6 +164,16 @@ class StaticChecks(unittest.TestCase):
                     "extensions.json": catalog(permissions=permissions),
                 })
                 (self.assertIn if expected else self.assertEqual)(expected, self.errors())
+
+    def test_accepts_terminal_and_launch(self):
+        permissions = {"run": ["/bin/sh"], "terminal": ["ssh"], "launch": ["$setting:app", "Demo (Beta)", "obsidian:"]}
+        table = "[permissions]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in permissions.items())
+        self.write({
+            "extensions/demo/extension.toml": LUA_TOML.replace("\n[[commands]]", f"\n{table}\n[[commands]]"),
+            "extensions/demo/main.lua": LUA + 'local e = { { type = "terminal", args = { "ssh" } }, { type = "launch", app = "Demo (Beta)" }, "obsidian://open" }',
+            "extensions.json": catalog(permissions=permissions),
+        })
+        self.assertEqual(self.errors(), "")
 
     def test_catalog_must_show_the_same_permissions(self):
         self.write({"extensions.json": catalog(permissions={})})
