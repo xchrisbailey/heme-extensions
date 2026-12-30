@@ -123,7 +123,7 @@
     {
       "id": "ssh",
       "name": "SSH Hosts",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "terminal",
       "description": "Parse ~/.ssh/config (including Include files) to launch SSH sessions in Terminal or copy commands.",
       "category": "Developer",
@@ -140,7 +140,7 @@
     {
       "id": "world-clock",
       "name": "World Clock & Epoch",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "globe",
       "description": "Check current times across major cities and convert Unix timestamps or ISO-8601 dates.",
       "category": "Utilities",
@@ -196,7 +196,7 @@
     {
       "id": "opencode",
       "name": "OpenCode",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "icon": "chevron.left.forwardslash.chevron.right",
       "description": "Search OpenCode sessions and projects from its local SQLite database, inspect token/diff details, or resume in Terminal.",
       "category": "Developer",
