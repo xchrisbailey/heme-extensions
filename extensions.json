@@ -357,6 +357,9 @@
       "category": "Productivity",
       "runtime": "lua",
       "requirements": "macOS Reminders (Automation permission)",
+      "permissions": {
+        "full_access": "Controls the Reminders app with AppleScript"
+      },
       "commands": [
         {
           "id": "list",
@@ -384,6 +387,9 @@
       "category": "Productivity",
       "runtime": "lua",
       "requirements": "macOS Calendar (Automation permission)",
+      "permissions": {
+        "full_access": "Controls the Calendar app with AppleScript"
+      },
       "commands": [
         {
           "id": "upcoming",

@@ -6,6 +6,9 @@ icon = "checklist"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+full_access = "Controls the Reminders app with AppleScript"
+
 [[commands]]
 id = "list"
 title = "Reminders"

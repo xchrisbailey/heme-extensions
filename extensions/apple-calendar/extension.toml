@@ -6,6 +6,9 @@ icon = "calendar"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+full_access = "Controls the Calendar app with AppleScript"
+
 [[commands]]
 id = "upcoming"
 title = "Upcoming Events"

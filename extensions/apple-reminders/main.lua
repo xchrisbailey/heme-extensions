@@ -23,13 +23,22 @@ function run(argv) {
     const priorities = incomplete.priority() || [];
     const flagged = (function () { try { return incomplete.flagged() || []; } catch (e) { return []; } })();
 
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const out = [];
     for (let i = 0; i < ids.length; i++) {
+      const d = dueDates[i];
+      const day = d ? new Date(d.getFullYear(), d.getMonth(), d.getDate()) : null;
+      const two = (n) => (n < 10 ? "0" : "") + n;
       out.push({
         id: String(ids[i] || ""),
         name: String(names[i] || ""),
         body: bodies[i] ? String(bodies[i]) : "",
-        due: toIso(dueDates[i]),
+        due: toIso(d),
+        // Reminders gives a due date without a time as midnight.
+        allDay: Boolean(d && d.getTime() === day.getTime()),
+        dueDay: d ? d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) : "",
+        daysAway: d ? Math.round((day.getTime() - today.getTime()) / 86400000) : 0,
         priority: Number(priorities[i] || 0),
         flagged: Boolean(flagged[i]),
         list: listName,
@@ -186,9 +195,15 @@ local function parse_iso8601(str)
   return days * 86400 + hh * 3600 + mm * 60 + ss
 end
 
-local function format_due(iso)
-  local ts = parse_iso8601(iso)
+local function format_due(r)
+  local ts = parse_iso8601(r.due)
   if not ts then return "", 9999999999 end
+  if r.allDay then
+    if r.daysAway < 0 then return -r.daysAway .. "d overdue", ts end
+    if r.daysAway == 0 then return "Today", ts end
+    if r.daysAway == 1 then return "Tomorrow", ts end
+    return r.daysAway < 7 and "In " .. r.daysAway .. "d" or r.dueDay, ts
+  end
   local now = math.floor(heme.now())
   local diff = ts - now
   if diff < -86400 then
@@ -202,7 +217,7 @@ local function format_due(iso)
   elseif diff < 86400 * 7 then
     return "In " .. math.floor(diff / 86400) .. "d", ts
   end
-  return iso:sub(1, 10), ts
+  return r.dueDay, ts
 end
 
 local function priority_label(p)
@@ -267,7 +282,7 @@ local function build_reminder_items(raw_items)
   local enriched = {}
   for i = 1, #raw_items do
     local r = raw_items[i]
-    local due_text, due_sort = format_due(r.due)
+    local due_text, due_sort = format_due(r)
     local pri = priority_label(r.priority)
     enriched[#enriched + 1] = {
       raw = r,
@@ -321,8 +336,15 @@ local function build_reminder_items(raw_items)
   return items
 end
 
+-- The list on screen, so that refreshing it does not show every list. nil until one is opened.
+local shown_list
+
 local function render_reminders(list_filter)
-  local data, fallback = call_jxa("items", list_filter or "", "", 8)
+  shown_list = list_filter or shown_list
+  if not shown_list then
+    shown_list = type(heme.settings) == "table" and heme.settings.default_list or ""
+  end
+  local data, fallback = call_jxa("items", shown_list, "", 8)
   if not data then return fallback end
   local items = build_reminder_items(data.items or {})
   return {
@@ -439,7 +461,7 @@ local function render_detail(id)
     return { effects = { { type = "toast", message = "Reminder not found", tone = "error" } } }
   end
 
-  local due_text = format_due(r.due)
+  local due_text = format_due(r)
   local pri = priority_label(r.priority)
   local lines = { "# " .. (r.name or "Untitled reminder"), "" }
   if trim(r.body) ~= "" then
@@ -451,7 +473,7 @@ local function render_detail(id)
   local metadata = {
     { label = "List", value = r.list or "" },
   }
-  if due_text ~= "" then metadata[#metadata + 1] = { label = "Due", value = due_text .. (r.due and (" (" .. r.due:sub(1, 10) .. ")") or "") } end
+  if due_text ~= "" then metadata[#metadata + 1] = { label = "Due", value = due_text == r.dueDay and due_text or due_text .. " (" .. r.dueDay .. ")" } end
   if pri ~= "" then metadata[#metadata + 1] = { label = "Priority", value = pri } end
   if r.flagged then metadata[#metadata + 1] = { label = "Flagged", value = "Yes" } end
 
@@ -475,10 +497,26 @@ local function render_detail(id)
   }
 end
 
+-- Return keeps the reminder; deleting takes a second key.
+local function confirm_delete(id)
+  local r = last_items_by_id[id]
+  local name = r and trim(r.name) or ""
+  return {
+    view = {
+      type = "detail",
+      markdown = "# Delete this reminder?\n\n" .. (name ~= "" and "“" .. name .. "” will be deleted from Reminders.\n\n" or "") .. "Press ⌘↵ to **Delete Reminder**, or ↵ to keep it.",
+      actions = {
+        { id = "refresh", title = "Keep Reminder" },
+        { id = "confirm-delete:" .. id, title = "Delete Reminder" },
+      },
+    },
+  }
+end
+
 function open(command, query_text)
   if command == "list" then
-    local default_list = type(heme.settings) == "table" and heme.settings.default_list or ""
-    return render_reminders(default_list)
+    shown_list = nil
+    return render_reminders()
   elseif command == "lists" then
     return render_lists()
   elseif command == "new" then
@@ -494,7 +532,7 @@ function action(command, act, item)
   end
 
   if act == "refresh" then
-    return render_reminders("")
+    return render_reminders()
   end
 
   if act == "refresh-lists" then
@@ -508,8 +546,9 @@ function action(command, act, item)
 
   local list_id = act:match("^open%-list:(.+)$")
   if list_id then
-    local data, fallback = call_jxa("items", list_id, "", 15)
+    local data, fallback = call_jxa("items", list_id, "", 8)
     if not data then return fallback end
+    shown_list = list_id
     local items = build_reminder_items(data.items or {})
     return {
       effects = {
@@ -533,19 +572,22 @@ function action(command, act, item)
     if not data.ok then
       return { effects = { { type = "toast", message = data.error or "Failed to complete", tone = "error" } } }
     end
-    local reply = render_reminders("")
+    local reply = render_reminders()
     reply.effects = { { type = "toast", message = "Completed: " .. (data.name or ""), tone = "success" } }
     return reply
   end
 
-  local delete_id = act:match("^delete:(.+)$")
+  local ask_id = act:match("^delete:(.+)$")
+  if ask_id then return confirm_delete(ask_id) end
+
+  local delete_id = act:match("^confirm%-delete:(.+)$")
   if delete_id then
     local data, fallback = call_jxa("delete", delete_id, "", 10)
     if not data then return fallback end
     if not data.ok then
       return { effects = { { type = "toast", message = data.error or "Failed to delete", tone = "error" } } }
     end
-    local reply = render_reminders("")
+    local reply = render_reminders()
     reply.effects = { { type = "toast", message = "Deleted: " .. (data.name or ""), tone = "info" } }
     return reply
   end

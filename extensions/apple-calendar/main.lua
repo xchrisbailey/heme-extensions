@@ -81,6 +81,7 @@ function run(argv) {
       const locations = filtered.location() || [];
       const urls = filtered.url() || [];
       const descs = filtered.description() || [];
+      const rules = (function () { try { return filtered.recurrence() || []; } catch (e) { return []; } })();
 
       for (let j = 0; j < uids.length; j++) {
         const sd = starts[j];
@@ -100,7 +101,8 @@ function run(argv) {
           timeRange: timeRange,
           location: locations[j] ? String(locations[j]) : "",
           url: urls[j] ? String(urls[j]) : "",
-          description: descs[j] ? String(descs[j]) : ""
+          description: descs[j] ? String(descs[j]) : "",
+          repeats: Boolean(rules[j])
         });
       }
     }
@@ -127,6 +129,12 @@ function run(argv) {
 
     const startDate = new Date(Number(payload.startEpoch) * 1000);
     const endDate = new Date(Number(payload.endEpoch) * 1000);
+    if (payload.allday) {
+      // From midnight to midnight, or it would cover two days.
+      startDate.setHours(0, 0, 0, 0);
+      endDate.setTime(startDate.getTime());
+      endDate.setDate(endDate.getDate() + 1);
+    }
     const props = {
       summary: payload.title,
       startDate: startDate,
@@ -229,17 +237,32 @@ local function call_jxa(verb, arg1, arg2, timeout)
   return decoded
 end
 
-local function extract_meeting_url(ev)
+local MEETING_HOSTS = { "zoom.us", "zoom.com", "meet.google.com", "teams.microsoft.com", "teams.live.com", "webex.com", "facetime.apple.com", "whereby.com" }
+
+local function is_meeting_url(url)
+  local host = url:match("^https?://([^/%?#]+)") or ""
+  -- "https://zoom.us@example.com" goes to example.com.
+  host = "." .. host:gsub("^.*@", ""):gsub(":%d+$", ""):lower()
+  for i = 1, #MEETING_HOSTS do
+    local known = "." .. MEETING_HOSTS[i]
+    if host:sub(-#known) == known then return true end
+  end
+  return false
+end
+
+-- The event's meeting link, or else its first link. Anyone can send an invitation, so the two are labelled differently.
+local function extract_link(ev)
+  local first
   local sources = { ev.url or "", ev.location or "", ev.description or "" }
   for i = 1, #sources do
-    local url = sources[i]:match("(https?://[%w%-%._~:/%?#%[%]@!$&'()*+,;=%%]+)")
-    if url then
+    for url in sources[i]:gmatch("https?://[%w%-%._~:/%?#%[%]@!$&'()*+,;=%%]+") do
       -- Strip trailing punctuation often found in prose descriptions.
       url = url:gsub("[%)%]%.,;>]+$", "")
-      return url
+      if is_meeting_url(url) then return url, true end
+      first = first or url
     end
   end
-  return nil
+  return first, false
 end
 
 local function parse_start_input(text)
@@ -291,9 +314,11 @@ local function render_events(only_today)
   for i = 1, #events do
     local ev = events[i]
     local key = ev.uid .. "@" .. tostring(ev.startEpoch or i)
+    -- An invitation can be in two calendars, and Heme refuses a list with a repeated id.
+    if last_events_by_key[key] then key = key .. "#" .. i end
     last_events_by_key[key] = ev
 
-    local meeting_url = extract_meeting_url(ev)
+    local meeting_url, is_meeting = extract_link(ev)
     local sub_parts = {}
     if ev.calendar and ev.calendar ~= "" then sub_parts[#sub_parts + 1] = ev.calendar end
     if trim(ev.location) ~= "" then sub_parts[#sub_parts + 1] = trim(ev.location) end
@@ -306,7 +331,7 @@ local function render_events(only_today)
     if meeting_url then
       actions[#actions + 1] = {
         id = "join-link",
-        title = "Open Meeting Link",
+        title = is_meeting and "Open Meeting Link" or "Open Link",
         effects = { { type = "open", target = meeting_url } },
       }
     end
@@ -328,7 +353,7 @@ local function render_events(only_today)
       id = key,
       title = ev.summary,
       subtitle = table.concat(sub_parts, " · "),
-      icon = meeting_url and "video" or "calendar",
+      icon = is_meeting and "video" or "calendar",
       accessory = accessory,
       keywords = { ev.calendar or "", ev.location or "", ev.dayLabel or "" },
       actions = actions,
@@ -351,7 +376,7 @@ local function render_event_detail(key)
     return { effects = { { type = "toast", message = "Event not found", tone = "error" } } }
   end
 
-  local meeting_url = extract_meeting_url(ev)
+  local meeting_url, is_meeting = extract_link(ev)
   local lines = { "# " .. ev.summary, "" }
   if trim(ev.description) ~= "" then
     lines[#lines + 1] = trim(ev.description)
@@ -374,7 +399,7 @@ local function render_event_detail(key)
   if meeting_url then
     actions[#actions + 1] = {
       id = "join-link",
-      title = "Open Meeting Link",
+      title = is_meeting and "Open Meeting Link" or "Open Link",
       effects = { { type = "open", target = meeting_url } },
     }
   end
@@ -478,6 +503,26 @@ local function render_new_form(values, errors)
   }
 end
 
+-- Return keeps the event; deleting takes a second key.
+local function confirm_delete(command, key)
+  local ev = last_events_by_key[key]
+  if not ev then
+    return { effects = { { type = "toast", message = "Event not found", tone = "error" } } }
+  end
+  local what = "“" .. ev.summary .. "” will be deleted from " .. ev.calendar .. "."
+  if ev.repeats then what = what .. " **It repeats, and every occurrence will be deleted.**" end
+  return {
+    view = {
+      type = "detail",
+      markdown = "# Delete this event?\n\n" .. what .. "\n\nPress ⌘↵ to **Delete Event**, or ↵ to keep it.",
+      actions = {
+        { id = command == "today" and "refresh-today" or "refresh-upcoming", title = "Keep Event" },
+        { id = "confirm-delete:" .. key, title = "Delete Event" },
+      },
+    },
+  }
+end
+
 function open(command, query_text)
   if command == "upcoming" then
     return render_events(false)
@@ -508,7 +553,10 @@ function action(command, act, item)
     return render_event_detail(inspect_key)
   end
 
-  local delete_key = act:match("^delete:(.+)$")
+  local ask_key = act:match("^delete:(.+)$")
+  if ask_key then return confirm_delete(command, ask_key) end
+
+  local delete_key = act:match("^confirm%-delete:(.+)$")
   if delete_key then
     local ev = last_events_by_key[delete_key]
     if not ev then
