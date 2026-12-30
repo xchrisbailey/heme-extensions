@@ -169,7 +169,7 @@ class StaticChecks(unittest.TestCase):
         permissions = {"run": ["/bin/sh"], "terminal": ["ssh"], "launch": ["$setting:app", "Demo (Beta)", "obsidian:"]}
         table = "[permissions]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in permissions.items())
         self.write({
-            "extensions/demo/extension.toml": LUA_TOML.replace("\n[[commands]]", f"\n{table}\n[[commands]]"),
+            "extensions/demo/extension.toml": LUA_TOML.replace('[permissions]\nrun = ["/bin/sh"]\n', table),
             "extensions/demo/main.lua": LUA + 'local e = { { type = "terminal", args = { "ssh" } }, { type = "launch", app = "Demo (Beta)" }, "obsidian://open" }',
             "extensions.json": catalog(permissions=permissions),
         })
