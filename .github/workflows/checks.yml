@@ -13,12 +13,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  BLOOD_VERSION: 0.0.25
-  BLOOD_SHA256: d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566
-  HEME_VERSION: 0.3.4
-  HEME_SHA256: 9b3f73bbf2beae17d9b081c699a21073e3c36ffbc4755366631a70fa3811add8
-
 jobs:
   extensions:
     # The ruleset on main requires this name.
@@ -55,19 +49,7 @@ jobs:
         run: python3 -B scripts/test_check_extensions.py
 
       - name: Install Blood and Heme
-        run: |
-          set -euo pipefail
-          fetch() {
-            curl -fsSL --retry 3 "$1" -o "$2"
-            echo "$3  $2" | shasum -a 256 -c -
-          }
-          cd "$RUNNER_TEMP"
-          fetch "https://github.com/anomalyco/blood/releases/download/v${BLOOD_VERSION}/blood-${BLOOD_VERSION}-macos-arm64.tar.gz" blood.tar.gz "$BLOOD_SHA256"
-          fetch "https://github.com/xchrisbailey/heme/releases/download/v${HEME_VERSION}/Heme-${HEME_VERSION}-arm64.zip" heme.zip "$HEME_SHA256"
-          mkdir blood heme
-          tar -xzf blood.tar.gz -C blood
-          ditto -x -k heme.zip heme
-          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+        run: scripts/install_ci_tools.sh
 
       - name: Build and start every extension
-        run: python3 -I scripts/check_extensions.py run --heme "$RUNNER_TEMP/heme/Heme.app/Contents/MacOS/heme"
+        run: python3 -I scripts/check_extensions.py run --heme "$HEME_BIN"

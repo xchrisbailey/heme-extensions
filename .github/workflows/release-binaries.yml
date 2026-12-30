@@ -12,45 +12,84 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  build-macos-arm64:
+  # Runs extension build commands, so it only gets a read-only token.
+  build:
     runs-on: macos-15
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Install Blood toolchain
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh | sh
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-
-      - name: Build native Blood extensions and package archives
+      # A tag can point at any commit; only commits on main went through review and checks.
+      - name: Check the tag
         run: |
           set -euo pipefail
-          mkdir -p dist
-          for dir in extensions/*; do
-            [ -f "$dir/package.blood" ] || continue
-            id="$(basename "$dir")"
-            build_cmd="$(sed -n 's/^build *= *"\(.*\)"$/\1/p' "$dir/extension.toml" | head -n 1)"
-            if [ -n "$build_cmd" ]; then
-              echo "Building $id..."
-              (cd "$dir" && mkdir -p bin && sh -c "$build_cmd")
-            fi
-            archive="dist/${id}-macos-arm64.tar.gz"
-            tar -czf "$archive" -C extensions "$id"
-          done
-          (cd dist && shasum -a 256 *.tar.gz > SHA256SUMS.txt)
-          cat dist/SHA256SUMS.txt
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag must look like v1.2.3"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::This commit is not on main"
+            exit 1
+          fi
+          if tagged="$(git rev-parse -q --verify "refs/tags/$TAG^{commit}")" && [[ "$tagged" != "$(git rev-parse HEAD)" ]]; then
+            echo "::error::$TAG already points at a different commit"
+            exit 1
+          fi
 
+      - name: Check extensions
+        run: python3 -I scripts/check_extensions.py static
+
+      - name: Install Blood and Heme
+        run: scripts/install_ci_tools.sh
+
+      - name: Build and start every extension
+        run: python3 -I scripts/check_extensions.py run --heme "$HEME_BIN"
+
+      - name: Pack archives
+        run: scripts/package_extensions.sh
+
+      - name: Upload archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Can write to the repository, so it never checks out or runs extension code.
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archives
+          path: dist
+
+      # Fails if the release exists: replacing archives would break checksums people already rely on.
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || github.ref_name }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
-          else
-            gh release create "$TAG" dist/* --title "$TAG" --generate-notes
-          fi
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" --generate-notes
