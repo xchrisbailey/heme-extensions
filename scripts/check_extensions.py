@@ -73,13 +73,16 @@ class Report:
     def finish(self):
         # File names and messages come from the pull request, so they must not start a workflow command.
         def esc(value):
-            return str(value).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").replace(":", "%3A").replace(",", "%2C")
+            return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+        def esc_path(value):
+            return esc(value).replace(":", "%3A").replace(",", "%2C")
 
         ci = os.environ.get("GITHUB_ACTIONS") == "true"
         for level, title, found in (("warning", "Needs review", self.reviews), ("error", "Failed", self.errors)):
             for path, line, message in sorted(set(found)):
                 if ci:
-                    print(f"::{level} file={esc(path)},line={line},title={title}::{esc(message)}")
+                    print(f"::{level} file={esc_path(path)},line={line},title={title}::{esc(message)}")
                 else:
                     print(f"{level}: {path!r}:{line}: {message!r}" if not (path + message).isprintable() else f"{level}: {path}:{line}: {message}")
         summary = os.environ.get("GITHUB_STEP_SUMMARY")
