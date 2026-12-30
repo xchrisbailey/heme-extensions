@@ -427,6 +427,9 @@ PATH_CHARS_RE = re.compile(r"[\w ./~+@()-]+")
 HOST_RE = re.compile(r"(?:\*\.(?=[^.]+\.))?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")
 RUN_RE = re.compile(r"(?:/[A-Za-z0-9_+-][A-Za-z0-9_.+-]*)+")
 ENV_RE = re.compile(r"[A-Z_][A-Z0-9_]*")
+COMMAND_RE = re.compile(r"[A-Za-z0-9_+][A-Za-z0-9_.+-]*")
+APP_RE = re.compile(r"[A-Za-z0-9][\w .()+&-]*")
+SCHEME_RE = re.compile(r"[a-z][a-z0-9+.-]*:")
 PROGRAM_RE = re.compile(r"(?<![\w~/.$-])/(?:usr/(?:local/)?|opt/homebrew/)?(?:s?bin|libexec)/[A-Za-z0-9_.+-]*[A-Za-z0-9_+-]")
 TOO_BROAD = {"/", "/private", "/system", "/users", "/volumes", "~", "~/library"}
 # An extension that can write here could give itself more access.
@@ -453,12 +456,30 @@ def file_problem(value, writing):
     return None
 
 
+def run_problem(value):
+    if value == "/usr/bin/open":
+        return "does not work within limits; return an open, reveal or launch effect instead"
+    return None if RUN_RE.fullmatch(value) else "must be the full path of a program"
+
+
+def launch_problem(value):
+    if value in ("http:", "https:", "mailto:"):
+        return "never needs to be listed"
+    if value in ("file:", "javascript:", "data:"):
+        return "is not allowed"
+    if SETTING_RE.fullmatch(value) or SCHEME_RE.fullmatch(value) or APP_RE.fullmatch(value):
+        return None
+    return "must be the name of an app, a kind of link such as obsidian:, or $setting:<name>"
+
+
 PERMISSION_LISTS = {
     "read": lambda v: file_problem(v, False),
     "write": lambda v: file_problem(v, True),
     "http": lambda v: None if HOST_RE.fullmatch(v) else "must be a site name such as api.example.com or *.example.com",
-    "run": lambda v: None if RUN_RE.fullmatch(v) else "must be the full path of a program",
+    "run": run_problem,
     "env": lambda v: None if ENV_RE.fullmatch(v) else "must be the name of an environment variable",
+    "terminal": lambda v: None if COMMAND_RE.fullmatch(v) or RUN_RE.fullmatch(v) else "must be the name or full path of a program",
+    "launch": launch_problem,
 }
 
 
@@ -515,6 +536,8 @@ def used_by_lua(text):
                 used.setdefault((name, None), line)
             elif name == "env" and values[i + 4][0] == "string":
                 used.setdefault(("env", values[i + 4][1]), line)
+        elif value == "type" and values[i + 1] == ("op", "=") and values[i + 2] in (("string", "terminal"), ("string", "launch")):
+            used.setdefault((values[i + 2][1], None), line)
         elif value == "url" and values[i + 1] == ("op", "=") and values[i + 2][0] == "string":
             # Kept whole: in "https://a.com@b.com" and "https://a.com\@b.com" the site is not a.com.
             site = re.match(r"https?://([^/?#]+)", values[i + 2][1], re.I)
@@ -558,8 +581,10 @@ def check_usage(ext_id, permissions, texts, report):
             if not declared(permissions, key, value):
                 what = f"{value!r}" if value else "this"
                 report.error(path, f"Uses {what} without declaring it under {key} in [permissions]", line)
-    for key in ("run", "http", "env"):
+    for key in ("run", "http", "env", "terminal", "launch"):
         for value in permissions.get(key, []):
+            if value.startswith("$setting:"):
+                continue
             if value.removeprefix("*.") not in source:
                 report.error(f"{folder}extension.toml", f"{key} lists {value!r}, but the code never names it")
 
@@ -608,6 +633,8 @@ def static(root, base):
         if permissions is not None and check_permissions(f"{folder}/extension.toml", permissions, report):
             check_usage(ext_id, permissions, texts, report)
             report.review(f"{folder}/extension.toml", describe(permissions))
+            if permissions.get("terminal"):
+                report.review(f"{folder}/extension.toml", f"Can run {', '.join(permissions['terminal'])} in a terminal with no limits; check which arguments it passes")
             if (permissions.get("read") or permissions.get("env")) and (permissions.get("http") or permissions.get("network")):
                 report.review(f"{folder}/extension.toml", "Can read your files or variables and also reach the network, so it could send them out")
 
