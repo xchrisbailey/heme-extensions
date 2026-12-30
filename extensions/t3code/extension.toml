@@ -8,7 +8,8 @@ entry = "main.lua"
 
 [permissions]
 read = ["~/.t3/userdata", "$setting:db_path"]
-run = ["/usr/bin/open", "/usr/bin/sqlite3"]
+run = ["/usr/bin/sqlite3"]
+launch = ["$setting:app", "T3 Code (Beta)", "T3 Code"]
 
 [[commands]]
 id = "threads"

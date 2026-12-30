@@ -7,8 +7,8 @@ runtime = "lua"
 entry = "main.lua"
 
 [permissions]
-read = ["~/.ssh"]
-run = ["/usr/bin/open", "/usr/bin/osascript", "/usr/bin/ssh"]
+read = ["~/.ssh", "~/.ssh/config", "~/.orbstack/ssh/config", "~/.colima/ssh_config"]
+terminal = ["ssh"]
 
 [[commands]]
 id = "hosts"

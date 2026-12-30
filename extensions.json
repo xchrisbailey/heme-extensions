@@ -151,12 +151,13 @@
       "requirements": "~/.ssh/config",
       "permissions": {
         "read": [
-          "~/.ssh"
+          "~/.ssh",
+          "~/.ssh/config",
+          "~/.orbstack/ssh/config",
+          "~/.colima/ssh_config"
         ],
-        "run": [
-          "/usr/bin/open",
-          "/usr/bin/osascript",
-          "/usr/bin/ssh"
+        "terminal": [
+          "ssh"
         ]
       },
       "commands": [
@@ -259,13 +260,18 @@
           "$setting:db_path"
         ],
         "run": [
-          "/bin/sh",
-          "/usr/bin/open",
-          "/usr/bin/osascript",
           "/usr/bin/sqlite3"
         ],
         "env": [
           "XDG_DATA_HOME"
+        ],
+        "terminal": [
+          "opencode"
+        ],
+        "launch": [
+          "$setting:app",
+          "OpenCode",
+          "OpenCode Dev"
         ]
       },
       "commands": [
@@ -296,8 +302,12 @@
           "$setting:db_path"
         ],
         "run": [
-          "/usr/bin/open",
           "/usr/bin/sqlite3"
+        ],
+        "launch": [
+          "$setting:app",
+          "T3 Code (Beta)",
+          "T3 Code"
         ]
       },
       "commands": [
