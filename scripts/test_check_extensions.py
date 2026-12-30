@@ -119,6 +119,46 @@ class StaticChecks(unittest.TestCase):
                 self.assertIn(expected, self.errors())
                 self.git("reset", "-q", "--hard")
 
+    def test_permissions(self):
+        toml = "extensions/demo/extension.toml"
+        cases = {
+            "matches the code": ({"run": ["/bin/sh"]}, LUA, ""),
+            "program not declared": ({}, LUA, "Uses '/bin/sh' without declaring it under run"),
+            "program inside a script": ({"run": ["/bin/sh"]}, LUA.replace("echo", "/usr/bin/security"), "Uses '/usr/bin/security'"),
+            "declared but unused": ({"run": ["/bin/sh", "/usr/bin/open"]}, LUA, "the code never names it"),
+            "site not declared": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + '-- a.example.com\nheme.http({ url = "https://b.example.com/x" })\n', "Uses 'b.example.com'"),
+            "site after an @": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + 'heme.http({ url = "https://a.example.com@evil.test/" })\n', "Uses 'a.example.com@evil.test'"),
+            "site after a password": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + 'heme.http({ url = "https://a.example.com:1@evil.test/" })\n', "Uses 'a.example.com:1@evil.test'"),
+            "site with a longer name": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + 'heme.http({ url = "https://a.example.com.evil.test/" })\n', "Uses 'a.example.com.evil.test'"),
+            "wildcard site": ({"run": ["/bin/sh"], "http": ["*.example.com"]}, LUA + 'heme.http({ url = "https://b.example.com/x" })\n', ""),
+            "variable not declared": ({"run": ["/bin/sh"]}, LUA + 'heme.env("HOME")\nheme.env("GITHUB_TOKEN")\n', "Uses 'GITHUB_TOKEN'"),
+            "full access": ({"full_access": "Runs a password manager"}, LUA, ""),
+            "full access without a reason": ({"full_access": ""}, LUA, "must be a reason"),
+            "full access and more": ({"full_access": "Runs a password manager", "run": ["/bin/sh"]}, LUA, "list nothing else"),
+            "unknown permission": ({"run": ["/bin/sh"], "reads": []}, LUA, "Unknown permission 'reads'"),
+            "whole home folder": ({"run": ["/bin/sh"], "read": ["~/"]}, LUA, "plain path"),
+            "whole Library": ({"run": ["/bin/sh"], "read": ["~/library"]}, LUA, "too broad"),
+            "climbs out": ({"run": ["/bin/sh"], "read": ["~/a/../../b"]}, LUA, "plain path"),
+            "climbs out of a variable": ({"run": ["/bin/sh"], "read": ["$env:XDG_DATA_HOME/../x"]}, LUA, "plain path"),
+            "writes to other extensions": ({"run": ["/bin/sh"], "write": ["~/.Config/heme/extensions/x"]}, LUA, "change Heme"),
+            "writes above Heme": ({"run": ["/bin/sh"], "write": ["~/.config"]}, LUA, "change Heme"),
+            "paths people set": ({"run": ["/bin/sh"], "read": ["$setting:db_path", "$env:XDG_DATA_HOME/app", "~/.ssh"]}, LUA, ""),
+        }
+        for name, (permissions, lua, expected) in cases.items():
+            with self.subTest(name):
+                # JSON arrays, strings and booleans are also valid TOML.
+                table = "[permissions]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in permissions.items())
+                self.write({
+                    toml: LUA_TOML.replace("[[commands]]", table + "\n[[commands]]"),
+                    "extensions/demo/main.lua": lua,
+                    "extensions.json": catalog(permissions=permissions),
+                })
+                (self.assertIn if expected else self.assertEqual)(expected, self.errors())
+
+    def test_catalog_must_show_the_same_permissions(self):
+        self.write({"extensions.json": catalog(permissions={"run": ["/bin/sh"]})})
+        self.assertIn("permissions does not match", self.errors())
+
     def test_rejects_symlinks(self):
         os.symlink("/etc/passwd", self.root / "extensions/demo/notes.md")
         self.assertIn("Symlinks", self.errors())

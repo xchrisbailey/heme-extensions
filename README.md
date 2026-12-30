@@ -95,6 +95,27 @@ If you run a script with `sh -c` or `osascript -e`, keep the script a fixed stri
 heme.run({ cmd = "/bin/sh", args = { "-c", 'echo "$1"', "sh", text } })
 ```
 
+### Permissions
+
+An extension can declare what it uses in `extension.toml`, above the first `[[commands]]`:
+
+```toml
+[permissions]
+read = ["~/.ssh"]              # files and folders
+write = []
+run = ["/usr/bin/sqlite3"]     # programs, by full path
+http = ["api.example.com"]     # sites for heme.http
+env = ["XDG_DATA_HOME"]        # environment variables
+network = false                # any network access, for Blood code and programs it runs
+```
+
+- Copy the same values to `permissions` in `extensions.json`. Leave out what you don't use; an empty table means the extension needs nothing.
+- Reading its own folder, using its own data and cache folders, and reading `HOME` never need to be declared.
+- For a path that people set themselves, use `"$setting:db_path"` or `"$env:XDG_DATA_HOME/app"`.
+- If an extension can't work within limits, use only `full_access = "<why>"`.
+
+Heme doesn't enforce or show these yet. CI checks that they match the code as far as it can tell.
+
 The checks catch mistakes and point out code that needs a closer look. They cannot prove that an extension is safe, so a person still reviews every pull request.
 
 ## License
