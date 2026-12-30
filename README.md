@@ -75,10 +75,27 @@ terminal = "Terminal" # or "Ghostty", "iTerm", etc.
 
 ## Contributing
 
+Only Lua and Blood extensions are accepted.
+
 1. Add a folder under `extensions/<id>/` with `extension.toml` and your Lua or Blood source (see [Heme's extension docs](https://heme.srcery.computer/docs/extensions/)).
-2. Add your extension's entry to `extensions.json`.
-3. Test Lua extensions with `/Applications/Heme.app/Contents/MacOS/heme --extension-host lua extensions/<id>`, or Blood extensions with `blood check && blood lint && blood build`.
+2. Add your extension's entry to `extensions.json`. When you change an existing extension, raise its `version` there, or users are not offered the update.
+3. Run the same checks as CI. They need Python 3.11 or later, Heme in `/Applications`, and `blood` for Blood extensions:
+
+   ```sh
+   python3 scripts/check_extensions.py static --base origin/main
+   python3 scripts/check_extensions.py run
+   ```
+
+   `run` builds and starts every extension on your Mac, so read code you did not write first.
 4. Open a pull request.
+
+If you run a script with `sh -c` or `osascript -e`, keep the script a fixed string and pass data as separate arguments:
+
+```lua
+heme.run({ cmd = "/bin/sh", args = { "-c", 'echo "$1"', "sh", text } })
+```
+
+The checks catch mistakes and point out code that needs a closer look. They cannot prove that an extension is safe, so a person still reviews every pull request.
 
 ## License
 
