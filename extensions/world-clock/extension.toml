@@ -6,6 +6,9 @@ icon = "globe"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+run = ["/bin/date", "/bin/sh", "/usr/bin/env"]
+
 [[commands]]
 id = "clock"
 title = "World Clock"

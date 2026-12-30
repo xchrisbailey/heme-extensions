@@ -6,6 +6,11 @@ icon = "chevron.left.forwardslash.chevron.right"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+read = ["~/.local/share/opencode", "$env:XDG_DATA_HOME/opencode", "$setting:db_path"]
+run = ["/bin/sh", "/usr/bin/open", "/usr/bin/osascript", "/usr/bin/sqlite3"]
+env = ["XDG_DATA_HOME"]
+
 [[commands]]
 id = "sessions"
 title = "OpenCode Sessions"

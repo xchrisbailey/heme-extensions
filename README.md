@@ -97,7 +97,7 @@ heme.run({ cmd = "/bin/sh", args = { "-c", 'echo "$1"', "sh", text } })
 
 ### Permissions
 
-An extension can declare what it uses in `extension.toml`, above the first `[[commands]]`:
+Every extension declares what it uses in `extension.toml`, above the first `[[commands]]`:
 
 ```toml
 [permissions]

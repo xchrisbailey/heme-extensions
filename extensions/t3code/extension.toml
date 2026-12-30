@@ -6,6 +6,10 @@ icon = "sparkles"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+read = ["~/.t3/userdata", "$setting:db_path"]
+run = ["/usr/bin/open", "/usr/bin/sqlite3"]
+
 [[commands]]
 id = "threads"
 title = "T3 Code Threads"

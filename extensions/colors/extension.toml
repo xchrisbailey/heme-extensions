@@ -6,6 +6,8 @@ icon = "paintpalette"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+
 [[commands]]
 id = "convert"
 title = "Color Converter & Palette"

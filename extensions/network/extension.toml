@@ -6,6 +6,10 @@ icon = "network"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+run = ["/bin/hostname", "/sbin/route", "/usr/sbin/ipconfig", "/usr/sbin/networksetup", "/usr/sbin/scutil"]
+http = ["api.ipify.org"]
+
 [[commands]]
 id = "info"
 title = "Network Info"

@@ -34,7 +34,7 @@ CATALOG_REPO = {
     "repo_url": "https://github.com/xchrisbailey/heme-extensions",
     "install_script_url": "https://raw.githubusercontent.com/xchrisbailey/heme-extensions/main/install.sh",
 }
-ENTRY_KEYS = {"id", "name", "version", "icon", "description", "category", "runtime", "requirements", "commands"}
+ENTRY_KEYS = {"id", "name", "version", "icon", "description", "category", "runtime", "requirements", "permissions", "commands"}
 COMMAND_KEYS = {"id", "title", "keyword"}
 VIEWS = {"list", "detail", "form", "none"}
 FILTERS = {"heme", "extension"}
@@ -284,11 +284,11 @@ def check_catalog(text, report):
     for entry in entries:
         label = f"Entry {entry['id']!r}"
         # An extra field such as download_url would make the store install something that is not in this repo.
-        if set(entry) - {"permissions"} != ENTRY_KEYS:
+        if set(entry) != ENTRY_KEYS:
             report.error(path, f"{label} must have exactly these fields: {', '.join(sorted(ENTRY_KEYS))}")
             continue
         commands = entry["commands"]
-        if not all(is_text(entry[k]) for k in ENTRY_KEYS - {"commands"}) or not isinstance(commands, list):
+        if not all(is_text(entry[k]) for k in ENTRY_KEYS - {"commands", "permissions"}) or not isinstance(commands, list):
             report.error(path, f"{label} has an empty or wrong field")
             continue
         if not all(isinstance(c, dict) and set(c) == COMMAND_KEYS for c in commands):
@@ -601,11 +601,15 @@ def static(root, base):
             report.error("extensions.json", f"{ext_id} has no valid catalog entry")
         elif manifest:
             listed = [(c["id"], c["title"], c["keyword"]) for c in entry["commands"]]
-            for field, value in (("name", entry["name"]), ("runtime", entry["runtime"]), ("commands", listed), ("permissions", entry.get("permissions"))):
+            for field, value in (("name", entry["name"]), ("runtime", entry["runtime"]), ("commands", listed), ("permissions", entry["permissions"])):
                 if value != manifest[field]:
                     report.error("extensions.json", f"{ext_id} {field} does not match its extension.toml")
-        permissions = manifest and manifest["permissions"]
-        if permissions is not None and check_permissions(f"{folder}/extension.toml", permissions, report):
+        if manifest is None:
+            continue
+        permissions = manifest["permissions"]
+        if permissions is None:
+            report.error(f"{folder}/extension.toml", "Add a [permissions] table; leave it empty if the extension needs nothing")
+        elif check_permissions(f"{folder}/extension.toml", permissions, report):
             check_usage(ext_id, permissions, texts, report)
             report.review(f"{folder}/extension.toml", describe(permissions))
             if (permissions.get("read") or permissions.get("env")) and (permissions.get("http") or permissions.get("network")):

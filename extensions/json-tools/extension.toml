@@ -7,6 +7,8 @@ runtime = "exec"
 entry = "bin/heme-json-tools"
 build = "blood build json_tools.main --release -o bin/heme-json-tools"
 
+[permissions]
+
 [[commands]]
 id = "inspect"
 title = "Inspect JSON"

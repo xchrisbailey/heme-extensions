@@ -6,6 +6,10 @@ icon = "terminal"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+read = ["~/.ssh"]
+run = ["/usr/bin/open", "/usr/bin/osascript", "/usr/bin/ssh"]
+
 [[commands]]
 id = "hosts"
 title = "SSH Hosts"
