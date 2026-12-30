@@ -99,37 +99,9 @@ local function shell_quote(text)
   return "'" .. text:gsub("'", "'\\''") .. "'"
 end
 
--- Kept constant: the alias is passed as an argument, so it can never become script code.
-local TERMINAL_SCRIPT = [[
-on run argv
-  tell application "Terminal"
-    activate
-    do script "ssh -- " & quoted form of (item 1 of argv)
-  end tell
-end run]]
-
-local function open_in_terminal(alias)
-  -- Terminal types the command into a shell, where a character like Ctrl-U would escape the quotes.
-  if alias:find("%c") then
-    return nil, "Host alias contains control characters"
-  end
-  local terminal = type(heme.settings) == "table" and type(heme.settings.terminal) == "string" and heme.settings.terminal or "Terminal"
-
-  local run
-  if terminal == "Terminal" then
-    run = { cmd = "/usr/bin/osascript", args = { "-e", TERMINAL_SCRIPT, "--", alias }, timeout = 10 }
-  elseif terminal:lower() == "ghostty" then
-    -- Ghostty does not handle ssh:// links, and ignores --args without -n when it is already open.
-    run = { cmd = "/usr/bin/open", args = { "-na", terminal, "--args", "-e", "/usr/bin/ssh", "--", alias }, timeout = 10 }
-  else
-    run = { cmd = "/usr/bin/open", args = { "-a", terminal, "ssh://" .. alias }, timeout = 10 }
-  end
-
-  local res, err = heme.run(run)
-  if not res or res.status ~= 0 then
-    return nil, err or (res and res.stderr) or ("Failed to launch " .. terminal)
-  end
-  return true
+-- Heme before 0.3.5 has no terminal effect and would reject the whole reply.
+local function needs_newer_heme()
+  return { effects = { { type = "toast", message = "Update Heme to open this from here", tone = "error" } } }
 end
 
 function open(command, q)
@@ -209,11 +181,11 @@ function action(command, act, item)
     if type(item) ~= "string" or item == "" then
       error("Missing host alias")
     end
-    local ok, err = open_in_terminal(item)
-    if not ok then
-      return { effects = { { type = "toast", message = tostring(err), tone = "error" } } }
+    if not heme.version then return needs_newer_heme() end
+    if item:find("%c") then
+      return { effects = { { type = "toast", message = "Host alias contains control characters", tone = "error" } } }
     end
-    return { effects = { { type = "close" } } }
+    return { effects = { { type = "terminal", args = { "ssh", "--", item } } } }
   end
   error("Unknown action: " .. tostring(act))
 end

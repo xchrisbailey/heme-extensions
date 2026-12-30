@@ -13,12 +13,15 @@ name = "Demo"
 runtime = "lua"
 entry = "main.lua"
 
+[permissions]
+run = ["/bin/sh"]
+
 [[commands]]
 id = "go"
 title = "Go"
 keyword = "go"
 """
-BLOOD_TOML = LUA_TOML.replace('"lua"', '"exec"').replace(
+BLOOD_TOML = LUA_TOML.replace('run = ["/bin/sh"]\n', "").replace('"lua"', '"exec"').replace(
     'entry = "main.lua"', 'entry = "bin/demo"\nbuild = "blood build demo.main --release -o bin/demo"'
 )
 LUA = """local SCRIPT = [[echo "$1"]]
@@ -32,14 +35,14 @@ end
 def catalog(**changes):
     entry = {
         "id": "demo", "name": "Demo", "version": "0.1.0", "icon": "star", "description": "Demo", "category": "Utilities",
-        "runtime": "lua", "requirements": "None", "commands": [{"id": "go", "title": "Go", "keyword": "go"}],
+        "runtime": "lua", "requirements": "None", "permissions": {"run": ["/bin/sh"]}, "commands": [{"id": "go", "title": "Go", "keyword": "go"}],
     }
     return json.dumps({**checks.CATALOG_REPO, "extensions": [{**entry, **changes}]})
 
 
 GOOD = {"extensions.json": catalog(), "extensions/demo/extension.toml": LUA_TOML, "extensions/demo/main.lua": LUA}
 BLOOD = {
-    "extensions.json": catalog(runtime="blood"),
+    "extensions.json": catalog(runtime="blood", permissions={}),
     "extensions/demo/extension.toml": BLOOD_TOML,
     "extensions/demo/package.blood": "Package { deps: [] }",
     "extensions/demo/main.lua": None,
@@ -118,6 +121,67 @@ class StaticChecks(unittest.TestCase):
                 self.git("add", "-A", "-f")
                 self.assertIn(expected, self.errors())
                 self.git("reset", "-q", "--hard")
+
+    def test_permissions(self):
+        toml = "extensions/demo/extension.toml"
+        cases = {
+            "matches the code": ({"run": ["/bin/sh"]}, LUA, ""),
+            "program not declared": ({}, LUA, "Uses '/bin/sh' without declaring it under run"),
+            "program inside a script": ({"run": ["/bin/sh"]}, LUA.replace("echo", "/usr/bin/security"), "Uses '/usr/bin/security'"),
+            "declared but unused": ({"run": ["/bin/sh", "/bin/date"]}, LUA, "the code never names it"),
+            "site not declared": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + '-- a.example.com\nheme.http({ url = "https://b.example.com/x" })\n', "Uses 'b.example.com'"),
+            "site after an @": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + 'heme.http({ url = "https://a.example.com@evil.test/" })\n', "Uses 'a.example.com@evil.test'"),
+            "site after a password": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + 'heme.http({ url = "https://a.example.com:1@evil.test/" })\n', "Uses 'a.example.com:1@evil.test'"),
+            "site with a longer name": ({"run": ["/bin/sh"], "http": ["a.example.com"]}, LUA + 'heme.http({ url = "https://a.example.com.evil.test/" })\n', "Uses 'a.example.com.evil.test'"),
+            "wildcard site": ({"run": ["/bin/sh"], "http": ["*.example.com"]}, LUA + 'heme.http({ url = "https://b.example.com/x" })\n', ""),
+            "variable not declared": ({"run": ["/bin/sh"]}, LUA + 'heme.env("HOME")\nheme.env("GITHUB_TOKEN")\n', "Uses 'GITHUB_TOKEN'"),
+            "full access": ({"full_access": "Runs a password manager"}, LUA, ""),
+            "full access without a reason": ({"full_access": ""}, LUA, "must be a reason"),
+            "full access and more": ({"full_access": "Runs a password manager", "run": ["/bin/sh"]}, LUA, "list nothing else"),
+            "open": ({"run": ["/bin/sh", "/usr/bin/open"]}, LUA, "does not work within limits"),
+            "terminal": ({"run": ["/bin/sh"], "terminal": ["ssh -v"]}, LUA, "name or full path of a program"),
+            "file links": ({"run": ["/bin/sh"], "launch": ["file:"]}, LUA, "is not allowed"),
+            "app path": ({"run": ["/bin/sh"], "launch": ["/Applications/Demo.app"]}, LUA, "must be the name of an app"),
+            "undeclared terminal": ({"run": ["/bin/sh"]}, LUA + 'local e = { type = "terminal", args = { "ssh" } }', "without declaring it under terminal"),
+            "undeclared launch": ({"run": ["/bin/sh"]}, LUA + 'local e = { type = "launch", app = "Demo" }', "without declaring it under launch"),
+            "unused app": ({"run": ["/bin/sh"], "launch": ["Demo"]}, LUA, "never names it"),
+            "unknown permission": ({"run": ["/bin/sh"], "reads": []}, LUA, "Unknown permission 'reads'"),
+            "whole home folder": ({"run": ["/bin/sh"], "read": ["~/"]}, LUA, "plain path"),
+            "whole Library": ({"run": ["/bin/sh"], "read": ["~/library"]}, LUA, "too broad"),
+            "climbs out": ({"run": ["/bin/sh"], "read": ["~/a/../../b"]}, LUA, "plain path"),
+            "climbs out of a variable": ({"run": ["/bin/sh"], "read": ["$env:XDG_DATA_HOME/../x"]}, LUA, "plain path"),
+            "writes to other extensions": ({"run": ["/bin/sh"], "write": ["~/.Config/heme/extensions/x"]}, LUA, "change Heme"),
+            "writes above Heme": ({"run": ["/bin/sh"], "write": ["~/.config"]}, LUA, "change Heme"),
+            "paths people set": ({"run": ["/bin/sh"], "read": ["$setting:db_path", "$env:XDG_DATA_HOME/app", "~/.ssh"]}, LUA, ""),
+        }
+        for name, (permissions, lua, expected) in cases.items():
+            with self.subTest(name):
+                # JSON arrays, strings and booleans are also valid TOML.
+                table = "[permissions]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in permissions.items())
+                self.write({
+                    toml: LUA_TOML.replace('[permissions]\nrun = ["/bin/sh"]\n', table),
+                    "extensions/demo/main.lua": lua,
+                    "extensions.json": catalog(permissions=permissions),
+                })
+                (self.assertIn if expected else self.assertEqual)(expected, self.errors())
+
+    def test_accepts_terminal_and_launch(self):
+        permissions = {"run": ["/bin/sh"], "terminal": ["ssh"], "launch": ["$setting:app", "Demo (Beta)", "obsidian:"]}
+        table = "[permissions]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in permissions.items())
+        self.write({
+            "extensions/demo/extension.toml": LUA_TOML.replace('[permissions]\nrun = ["/bin/sh"]\n', table),
+            "extensions/demo/main.lua": LUA + 'local e = { { type = "terminal", args = { "ssh" } }, { type = "launch", app = "Demo (Beta)" }, "obsidian://open" }',
+            "extensions.json": catalog(permissions=permissions),
+        })
+        self.assertEqual(self.errors(), "")
+
+    def test_catalog_must_show_the_same_permissions(self):
+        self.write({"extensions.json": catalog(permissions={})})
+        self.assertIn("permissions does not match", self.errors())
+
+    def test_permissions_are_required(self):
+        self.write({"extensions/demo/extension.toml": LUA_TOML.replace('[permissions]\nrun = ["/bin/sh"]\n', "")})
+        self.assertIn("Add a [permissions] table", self.errors())
 
     def test_rejects_symlinks(self):
         os.symlink("/etc/passwd", self.root / "extensions/demo/notes.md")

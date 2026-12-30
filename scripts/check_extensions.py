@@ -34,7 +34,7 @@ CATALOG_REPO = {
     "repo_url": "https://github.com/xchrisbailey/heme-extensions",
     "install_script_url": "https://raw.githubusercontent.com/xchrisbailey/heme-extensions/main/install.sh",
 }
-ENTRY_KEYS = {"id", "name", "version", "icon", "description", "category", "runtime", "requirements", "commands"}
+ENTRY_KEYS = {"id", "name", "version", "icon", "description", "category", "runtime", "requirements", "permissions", "commands"}
 COMMAND_KEYS = {"id", "title", "keyword"}
 VIEWS = {"list", "detail", "form", "none"}
 FILTERS = {"heme", "extension"}
@@ -256,7 +256,7 @@ def check_manifest(root, ext_id, files, texts, report):
     keywords = [k for _, _, k in out if k]
     if len({i for i, _, _ in out}) != len(out) or len(set(keywords)) != len(keywords):
         report.error(path, "Command ids and keywords must be unique")
-    return {"name": manifest.get("name"), "runtime": kind, "commands": out}
+    return {"name": manifest.get("name"), "runtime": kind, "commands": out, "permissions": manifest.get("permissions")}
 
 
 def unique_keys(pairs):
@@ -288,7 +288,7 @@ def check_catalog(text, report):
             report.error(path, f"{label} must have exactly these fields: {', '.join(sorted(ENTRY_KEYS))}")
             continue
         commands = entry["commands"]
-        if not all(is_text(entry[k]) for k in ENTRY_KEYS - {"commands"}) or not isinstance(commands, list):
+        if not all(is_text(entry[k]) for k in ENTRY_KEYS - {"commands", "permissions"}) or not isinstance(commands, list):
             report.error(path, f"{label} has an empty or wrong field")
             continue
         if not all(isinstance(c, dict) and set(c) == COMMAND_KEYS for c in commands):
@@ -419,6 +419,176 @@ def check_blood(path, text, report):
             report.review(path, reason[0].upper() + reason[1:], line_of(text, match.start()))
 
 
+# Permissions
+
+SETTING_RE = re.compile(r"\$setting:[a-z][a-z0-9_]*")
+FROM_ENV_RE = re.compile(r"\$env:[A-Z_][A-Z0-9_]*(/.+)?")
+PATH_CHARS_RE = re.compile(r"[\w ./~+@()-]+")
+HOST_RE = re.compile(r"(?:\*\.(?=[^.]+\.))?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")
+RUN_RE = re.compile(r"(?:/[A-Za-z0-9_+-][A-Za-z0-9_.+-]*)+")
+ENV_RE = re.compile(r"[A-Z_][A-Z0-9_]*")
+COMMAND_RE = re.compile(r"[A-Za-z0-9_+][A-Za-z0-9_.+-]*")
+APP_RE = re.compile(r"[A-Za-z0-9][\w .()+&-]*")
+SCHEME_RE = re.compile(r"[a-z][a-z0-9+.-]*:")
+PROGRAM_RE = re.compile(r"(?<![\w~/.$-])/(?:usr/(?:local/)?|opt/homebrew/)?(?:s?bin|libexec)/[A-Za-z0-9_.+-]*[A-Za-z0-9_+-]")
+TOO_BROAD = {"/", "/private", "/system", "/users", "/volumes", "~", "~/library"}
+# An extension that can write here could give itself more access.
+HEME_FOLDERS = ("~/.config/heme", "~/library/application support/heme", "~/library/caches/heme")
+
+
+def file_problem(value, writing):
+    if SETTING_RE.fullmatch(value):
+        return None
+    from_env = FROM_ENV_RE.fullmatch(value)
+    rest = (from_env.group(1) or "/x") if from_env else value
+    if not PATH_CHARS_RE.fullmatch(rest) or not rest.startswith(("/", "~/")):
+        return "must start with ~/, /, $setting:<name> or $env:<NAME>, without wildcards"
+    if any(part in ("", ".", "..") for part in rest.lstrip("~").split("/")[1:]):
+        return "must be a plain path without . or .. or a trailing slash"
+    if from_env:
+        return None
+    # macOS treats ~/Library and ~/library as the same folder.
+    lower = value.lower()
+    if lower in TOO_BROAD or lower.startswith("/users/"):
+        return "is too broad or names one person's home; list the exact folders, starting with ~/"
+    if writing and any(f"{lower}/".startswith(f"{h}/") or h.startswith(f"{lower}/") for h in HEME_FOLDERS):
+        return "would let the extension change Heme or other extensions"
+    return None
+
+
+def run_problem(value):
+    if value == "/usr/bin/open":
+        return "does not work within limits; return an open, reveal or launch effect instead"
+    return None if RUN_RE.fullmatch(value) else "must be the full path of a program"
+
+
+def launch_problem(value):
+    if value in ("http:", "https:", "mailto:"):
+        return "never needs to be listed"
+    if value in ("file:", "javascript:", "data:"):
+        return "is not allowed"
+    if SETTING_RE.fullmatch(value) or SCHEME_RE.fullmatch(value) or APP_RE.fullmatch(value):
+        return None
+    return "must be the name of an app, a kind of link such as obsidian:, or $setting:<name>"
+
+
+PERMISSION_LISTS = {
+    "read": lambda v: file_problem(v, False),
+    "write": lambda v: file_problem(v, True),
+    "http": lambda v: None if HOST_RE.fullmatch(v) else "must be a site name such as api.example.com or *.example.com",
+    "run": run_problem,
+    "env": lambda v: None if ENV_RE.fullmatch(v) else "must be the name of an environment variable",
+    "terminal": lambda v: None if COMMAND_RE.fullmatch(v) or RUN_RE.fullmatch(v) else "must be the name or full path of a program",
+    "launch": launch_problem,
+}
+
+
+def check_permissions(path, permissions, report):
+    if not isinstance(permissions, dict):
+        report.error(path, "permissions must be a table")
+        return False
+    before = len(report.errors)
+    for key in sorted(permissions.keys() - PERMISSION_LISTS.keys() - {"network", "full_access"}):
+        report.error(path, f"Unknown permission {key!r}")
+    if type(permissions.get("network", False)) is not bool:
+        report.error(path, "network must be true or false")
+    if "full_access" in permissions:
+        reason = permissions["full_access"]
+        if not isinstance(reason, str) or not reason.isprintable() or not 10 <= len(reason.strip()) <= 200:
+            report.error(path, "full_access must be a reason, 10 to 200 characters long")
+        if len(permissions) > 1:
+            report.error(path, "full_access already allows everything, so list nothing else")
+    for key, problem_with in PERMISSION_LISTS.items():
+        values = permissions.get(key, [])
+        if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+            report.error(path, f"{key} must be a list of text")
+            continue
+        if len(set(values)) != len(values):
+            report.error(path, f"{key} lists something twice")
+        for value in values:
+            problem = problem_with(value)
+            if problem:
+                report.error(path, f"{key} {value!r} {problem}")
+    return len(report.errors) == before
+
+
+def describe(permissions):
+    if "full_access" in permissions:
+        return f"Asks for full access: {permissions['full_access']}"
+    asks = [f"{key} {', '.join(permissions[key])}" for key in PERMISSION_LISTS if permissions.get(key)]
+    if permissions.get("network"):
+        asks.append("any network access")
+    return f"Asks for: {'; '.join(asks)}" if asks else "Asks for nothing"
+
+
+def used_by_lua(text):
+    """Programs, sites and variables named in the code, as {(permission, value): line}."""
+    tokens = lua_tokens(text)
+    values = [(k, v) for k, v, _ in tokens] + [("end", "")] * 5
+    used = {}
+    for i, (kind, value, line) in enumerate(tokens):
+        if kind == "string":
+            for program in PROGRAM_RE.findall(value):
+                used.setdefault(("run", program), line)
+        elif value == "heme" and values[i + 1] == ("op", "."):
+            name = values[i + 2][1]
+            if name in ("run", "http"):
+                used.setdefault((name, None), line)
+            elif name == "env" and values[i + 4][0] == "string":
+                used.setdefault(("env", values[i + 4][1]), line)
+        elif value == "type" and values[i + 1] == ("op", "=") and values[i + 2] in (("string", "terminal"), ("string", "launch")):
+            used.setdefault((values[i + 2][1], None), line)
+        elif value == "url" and values[i + 1] == ("op", "=") and values[i + 2][0] == "string":
+            # Kept whole: in "https://a.com@b.com" and "https://a.com\@b.com" the site is not a.com.
+            site = re.match(r"https?://([^/?#]+)", values[i + 2][1], re.I)
+            if site:
+                used.setdefault(("http", re.sub(r":\d+$", "", site[1]).lower()), line)
+    return used
+
+
+def used_by_blood(text):
+    used = {}
+    for pattern, key in ((r"\bstd\.sys\.(?:\w*Process|Command)\b", ("run", None)), (r"\bstd\.sys\.\w*Net\b|\bstd\.(?:net|http)\b|\bhttps?\.", ("network", None))):
+        match = re.search(pattern, text)
+        if match:
+            used[key] = line_of(text, match.start())
+    for match in re.finditer(r'\bEnv\.var\(\s*"([^"]*)"', text):
+        used.setdefault(("env", match[1]), line_of(text, match.start()))
+    return used
+
+
+def declared(permissions, key, value):
+    allowed = permissions.get(key)
+    if value is None or key == "network":
+        return bool(allowed)
+    if key == "http":
+        return any(value == a or (a.startswith("*.") and value.endswith(a[1:])) for a in allowed or [])
+    return value in (allowed or []) or (key, value) == ("env", "HOME")
+
+
+def check_usage(ext_id, permissions, texts, report):
+    """Compares the code with what it declares. Code can hide what it uses, so only Heme can enforce this."""
+    if "full_access" in permissions:
+        return
+    folder = f"extensions/{ext_id}/"
+    seen, source = set(), ""
+    for path, text in texts.items():
+        if not path.startswith(folder) or not path.endswith((".lua", ".blood")):
+            continue
+        source += text
+        for (key, value), line in (used_by_lua if path.endswith(".lua") else used_by_blood)(text).items():
+            seen.add((key, value))
+            if not declared(permissions, key, value):
+                what = f"{value!r}" if value else "this"
+                report.error(path, f"Uses {what} without declaring it under {key} in [permissions]", line)
+    for key in ("run", "http", "env", "terminal", "launch"):
+        for value in permissions.get(key, []):
+            if value.startswith("$setting:"):
+                continue
+            if value.removeprefix("*.") not in source:
+                report.error(f"{folder}extension.toml", f"{key} lists {value!r}, but the code never names it")
+
+
 def static(root, base):
     report = Report()
     files = repo_files(root)
@@ -456,9 +626,21 @@ def static(root, base):
             report.error("extensions.json", f"{ext_id} has no valid catalog entry")
         elif manifest:
             listed = [(c["id"], c["title"], c["keyword"]) for c in entry["commands"]]
-            for field, value in (("name", entry["name"]), ("runtime", entry["runtime"]), ("commands", listed)):
+            for field, value in (("name", entry["name"]), ("runtime", entry["runtime"]), ("commands", listed), ("permissions", entry["permissions"])):
                 if value != manifest[field]:
                     report.error("extensions.json", f"{ext_id} {field} does not match its extension.toml")
+        if manifest is None:
+            continue
+        permissions = manifest["permissions"]
+        if permissions is None:
+            report.error(f"{folder}/extension.toml", "Add a [permissions] table; leave it empty if the extension needs nothing")
+        elif check_permissions(f"{folder}/extension.toml", permissions, report):
+            check_usage(ext_id, permissions, texts, report)
+            report.review(f"{folder}/extension.toml", describe(permissions))
+            if permissions.get("terminal"):
+                report.review(f"{folder}/extension.toml", f"Can run {', '.join(permissions['terminal'])} in a terminal with no limits; check which arguments it passes")
+            if (permissions.get("read") or permissions.get("env")) and (permissions.get("http") or permissions.get("network")):
+                report.review(f"{folder}/extension.toml", "Can read your files or variables and also reach the network, so it could send them out")
 
     if base:
         check_versions(root, base, changed, catalog, report)

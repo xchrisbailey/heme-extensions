@@ -59,17 +59,14 @@ For Blood extensions, `install.sh` automatically compiles the binary locally whe
 Optional per-extension settings live in `~/.config/heme/config.toml`:
 
 ```toml
+# Above every [section]. Used by SSH Hosts and OpenCode.
+terminal = "Terminal" # or "Ghostty", "iTerm", etc.
+
 [extensions.file-search]
 roots = ["~/Desktop", "~/Documents", "~/Downloads", "~/dev"]
 
-[extensions.ssh]
-terminal = "Terminal" # or "Ghostty", "iTerm", etc.
-
 [extensions.world-clock]
 zones = ["UTC", "America/Los_Angeles", "America/New_York", "Europe/London", "Asia/Tokyo"]
-
-[extensions.opencode]
-terminal = "Terminal" # or "Ghostty", "iTerm", etc.
 
 [extensions.deadbolt]
 # vault = "personal"
@@ -99,6 +96,29 @@ If you run a script with `sh -c` or `osascript -e`, keep the script a fixed stri
 ```lua
 heme.run({ cmd = "/bin/sh", args = { "-c", 'echo "$1"', "sh", text } })
 ```
+
+### Permissions
+
+Every extension declares what it uses in `extension.toml`, above the first `[[commands]]`:
+
+```toml
+[permissions]
+read = ["~/.ssh"]              # files and folders
+write = []
+run = ["/usr/bin/sqlite3"]     # programs, by full path
+http = ["api.example.com"]     # sites for heme.http
+env = ["XDG_DATA_HOME"]        # environment variables
+terminal = ["ssh"]             # programs it may run in the user's terminal
+launch = ["OpenCode"]          # apps it may open, or links such as "obsidian:"
+network = false                # any network access, for Blood code and programs it runs
+```
+
+- Copy the same values to `permissions` in `extensions.json`. Leave out what you don't use; an empty table means the extension needs nothing.
+- Reading its own folder, using its own data and cache folders, and reading `HOME` never need to be declared.
+- For a path that people set themselves, use `"$setting:db_path"` or `"$env:XDG_DATA_HOME/app"`.
+- If an extension can't work within limits, use only `full_access = "<why>"`.
+
+Heme 0.3.5 and later enforce these, and run other programs in a sandbox. `open`, `osascript` and links between files don't work there, so return a [`terminal` or `launch` effect](https://github.com/xchrisbailey/heme/blob/main/docs/extensions.md#views) instead. Older versions reject those effects; `heme.version` is `nil` there. CI checks that the list matches the code as far as it can tell.
 
 The checks catch mistakes and point out code that needs a closer look. They cannot prove that an extension is safe, so a person still reviews every pull request.
 

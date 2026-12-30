@@ -130,22 +130,17 @@ local function setup_page()
   }
 end
 
-local function open_desktop_app()
-  local configured = type(heme.settings) == "table" and heme.settings.app
-  local candidates = {}
-  if type(configured) == "string" and configured ~= "" then
-    candidates[#candidates + 1] = configured
-  end
-  candidates[#candidates + 1] = "T3 Code (Beta)"
-  candidates[#candidates + 1] = "T3 Code"
+-- Heme before 0.3.5 has no launch effect and would reject the whole reply.
+local function needs_newer_heme()
+  return { effects = { { type = "toast", message = "Update Heme to open this from here", tone = "error" } } }
+end
 
-  for i = 1, #candidates do
-    local res = heme.run({ cmd = "/usr/bin/open", args = { "-a", candidates[i] }, timeout = 5 })
-    if res and res.status == 0 then
-      return true, candidates[i]
-    end
-  end
-  return nil, "T3 Code app not found"
+local function open_desktop_app()
+  if not heme.version then return needs_newer_heme() end
+  local apps = { "T3 Code (Beta)", "T3 Code" }
+  local configured = type(heme.settings) == "table" and heme.settings.app
+  if type(configured) == "string" and configured ~= "" then table.insert(apps, 1, configured) end
+  return { effects = { { type = "launch", app = apps } } }
 end
 
 local function parse_payload(row)
@@ -512,11 +507,7 @@ end
 
 function action(command, act, item)
   if act == "open-app" then
-    local ok, app_or_err = open_desktop_app()
-    if not ok then
-      return { effects = { { type = "toast", message = app_or_err, tone = "error" } } }
-    end
-    return { effects = { { type = "close" } } }
+    return open_desktop_app()
   end
 
   local inspect_id = act:match("^inspect:(.+)$")

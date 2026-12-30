@@ -137,7 +137,7 @@ local function setup_page()
   return {
     view = {
       type = "detail",
-      markdown = "# OpenCode database not found\n\nExpected OpenCode's database at:\n\n`" .. short_home(database_path()) .. "`\n\nRun OpenCode at least once, or configure a custom path in `~/.config/heme/config.toml`:\n\n```toml\n[extensions.opencode]\ndb_path = \"~/.local/share/opencode/opencode.db\"\nterminal = \"Terminal\"\n```",
+      markdown = "# OpenCode database not found\n\nExpected OpenCode's database at:\n\n`" .. short_home(database_path()) .. "`\n\nRun OpenCode at least once, or configure a custom path in `~/.config/heme/config.toml`:\n\n```toml\n[extensions.opencode]\ndb_path = \"~/.local/share/opencode/opencode.db\"\n```",
       actions = {
         { id = "site", title = "Open opencode.ai", effects = { { type = "open", target = "https://opencode.ai" } } },
       },
@@ -145,67 +145,28 @@ local function setup_page()
   }
 end
 
--- Kept constant: the folder and session id are passed as arguments, so they can never become script code.
-local TERMINAL_SCRIPT = [[
-on run argv
-  set cmd to "opencode"
-  if item 2 of argv is not "" then set cmd to cmd & " -s " & quoted form of (item 2 of argv)
-  if item 1 of argv is not "" then set cmd to "cd " & quoted form of (item 1 of argv) & " && " & cmd
-  tell application "Terminal"
-    activate
-    do script cmd
-  end tell
-end run]]
-
-local SHELL_SCRIPT = [[
-if [ -n "$1" ]; then cd "$1" || exit; fi
-if [ -n "$2" ]; then exec opencode -s "$2"; fi
-exec opencode]]
+-- Heme before 0.3.5 has no terminal or launch effect and would reject the whole reply.
+local function needs_newer_heme()
+  return { effects = { { type = "toast", message = "Update Heme to open this from here", tone = "error" } } }
+end
 
 local function open_in_terminal(dir, session_id)
-  dir = type(dir) == "string" and dir or ""
-  session_id = session_id or ""
-  -- Terminal types the command into a shell, where a character like Ctrl-U would escape the quotes.
-  if dir:find("%c") or session_id:find("%c") then
-    return nil, "Project folder or session ID contains control characters"
+  if not heme.version then return needs_newer_heme() end
+  dir = type(dir) == "string" and dir ~= "" and dir or nil
+  if (dir or ""):find("%c") or (session_id or ""):find("%c") then
+    return { effects = { { type = "toast", message = "Project folder or session ID contains control characters", tone = "error" } } }
   end
-  local terminal = type(heme.settings) == "table" and type(heme.settings.terminal) == "string" and heme.settings.terminal ~= "" and heme.settings.terminal or "Terminal"
-
-  local run
-  if terminal == "Terminal" then
-    run = { cmd = "/usr/bin/osascript", args = { "-e", TERMINAL_SCRIPT, "--", dir, session_id }, timeout = 10 }
-  else
-    -- Without -n, open drops --args when the terminal is already running.
-    run = {
-      cmd = "/usr/bin/open",
-      args = { "-na", terminal, "--args", "-e", "/bin/sh", "-lc", SHELL_SCRIPT, "sh", dir, session_id },
-      timeout = 10,
-    }
-  end
-
-  local res, err = heme.run(run)
-  if not res or res.status ~= 0 then
-    return nil, err or (res and trim(res.stderr)) or ("Failed to launch " .. terminal)
-  end
-  return true
+  local args = { "opencode" }
+  if session_id then args = { "opencode", "-s", session_id } end
+  return { effects = { { type = "terminal", args = args, cwd = dir } } }
 end
 
 local function open_desktop_app()
+  if not heme.version then return needs_newer_heme() end
+  local apps = { "OpenCode", "OpenCode Dev" }
   local configured = type(heme.settings) == "table" and heme.settings.app
-  local candidates = {}
-  if type(configured) == "string" and configured ~= "" then
-    candidates[#candidates + 1] = configured
-  end
-  candidates[#candidates + 1] = "OpenCode"
-  candidates[#candidates + 1] = "OpenCode Dev"
-
-  for i = 1, #candidates do
-    local res = heme.run({ cmd = "/usr/bin/open", args = { "-a", candidates[i] }, timeout = 5 })
-    if res and res.status == 0 then
-      return true, candidates[i]
-    end
-  end
-  return nil, "OpenCode desktop app not found"
+  if type(configured) == "string" and configured ~= "" then table.insert(apps, 1, configured) end
+  return { effects = { { type = "launch", app = apps } } }
 end
 
 local function session_cmd(row)
@@ -484,11 +445,7 @@ end
 
 function action(command, act, item)
   if act == "open-app" then
-    local ok, app_or_err = open_desktop_app()
-    if not ok then
-      return { effects = { { type = "toast", message = app_or_err, tone = "error" } } }
-    end
-    return { effects = { { type = "close" } } }
+    return open_desktop_app()
   end
 
   local resume_id = act:match("^resume:(.+)$")
@@ -497,11 +454,7 @@ function action(command, act, item)
     if not row then
       return { effects = { { type = "toast", message = err or "Session not found", tone = "error" } } }
     end
-    local ok, term_err = open_in_terminal(row.directory, row.id)
-    if not ok then
-      return { effects = { { type = "toast", message = term_err, tone = "error" } } }
-    end
-    return { effects = { { type = "close" } } }
+    return open_in_terminal(row.directory, row.id)
   end
 
   local inspect_id = act:match("^inspect:(.+)$")
@@ -539,11 +492,7 @@ function action(command, act, item)
     if proj_dir == "" then
       return { effects = { { type = "toast", message = "Project has no directory", tone = "error" } } }
     end
-    local ok, term_err = open_in_terminal(proj_dir)
-    if not ok then
-      return { effects = { { type = "toast", message = term_err, tone = "error" } } }
-    end
-    return { effects = { { type = "close" } } }
+    return open_in_terminal(proj_dir)
   end
 
   return {}
