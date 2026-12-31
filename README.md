@@ -51,6 +51,7 @@ For Blood extensions, `install.sh` automatically compiles the binary locally whe
 | **OpenCode** | `opencode` | OpenCode Sessions (`oc`), OpenCode Projects (`ocp`) | Search OpenCode sessions & projects, inspect details, or resume in Terminal |
 | **T3 Code** | `t3code` | T3 Code Threads (`t3`), T3 Code Projects (`t3p`) | Search active T3 Code threads & projects, inspect linked PRs, or reveal workspaces |
 | **Deadbolt** | `deadbolt` | Deadbolt Vault (`db`), Deadbolt Status (`dbstatus`) | Search Deadbolt items, inspect masked fields, copy secrets/OTP on demand, check status |
+| **Apple Reminders** | `apple-reminders` | Reminders (`rem`), New Reminder (`nrem`), Reminder Lists (`remlists`) | View, complete, inspect, and create Apple Reminders |
 
 ## Configuration
 
