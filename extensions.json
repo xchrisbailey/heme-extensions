@@ -11,7 +11,7 @@
       "description": "Native Blood fuzzy file search across Desktop, Documents, and Downloads with in-memory indexing and sub-millisecond ranking.",
       "category": "Productivity",
       "runtime": "blood",
-      "requirements": "Blood 0.0.25 (built locally on install)",
+      "requirements": "Blood 0.0.28 (built locally on install)",
       "permissions": {
         "read": [
           "~/Desktop",
@@ -36,7 +36,7 @@
       "description": "Decode JWT headers, payloads, and live expiration status 100% locally in native Blood with zero network calls.",
       "category": "Developer",
       "runtime": "blood",
-      "requirements": "Blood 0.0.25 (built locally on install)",
+      "requirements": "Blood 0.0.28 (built locally on install)",
       "permissions": {},
       "commands": [
         {
@@ -54,7 +54,7 @@
       "description": "Validate, pretty-print, minify, and browse JSON keys or arrays natively in Blood, including a multi-line formatter form.",
       "category": "Developer",
       "runtime": "blood",
-      "requirements": "Blood 0.0.25 (built locally on install)",
+      "requirements": "Blood 0.0.28 (built locally on install)",
       "permissions": {},
       "commands": [
         {
