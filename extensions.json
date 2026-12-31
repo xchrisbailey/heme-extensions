@@ -349,6 +349,34 @@
       ]
     },
     {
+      "id": "apple-calendar",
+      "name": "Apple Calendar",
+      "version": "0.1.0",
+      "icon": "calendar",
+      "description": "See today's schedule and upcoming events, repeating ones included, and open meeting links.",
+      "category": "Productivity",
+      "runtime": "lua",
+      "requirements": "Heme 0.3.8 and access to your calendar",
+      "permissions": {
+        "calendar": true,
+        "launch": [
+          "Calendar"
+        ]
+      },
+      "commands": [
+        {
+          "id": "upcoming",
+          "title": "Upcoming Events",
+          "keyword": "cal"
+        },
+        {
+          "id": "today",
+          "title": "Today's Schedule",
+          "keyword": "today"
+        }
+      ]
+    },
+    {
       "id": "apple-reminders",
       "name": "Apple Reminders",
       "version": "0.1.0",

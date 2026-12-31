@@ -51,6 +51,7 @@ For Blood extensions, `install.sh` automatically compiles the binary locally whe
 | **OpenCode** | `opencode` | OpenCode Sessions (`oc`), OpenCode Projects (`ocp`) | Search OpenCode sessions & projects, inspect details, or resume in Terminal |
 | **T3 Code** | `t3code` | T3 Code Threads (`t3`), T3 Code Projects (`t3p`) | Search active T3 Code threads & projects, inspect linked PRs, or reveal workspaces |
 | **Deadbolt** | `deadbolt` | Deadbolt Vault (`db`), Deadbolt Status (`dbstatus`) | Search Deadbolt items, inspect masked fields, copy secrets/OTP on demand, check status |
+| **Apple Calendar** | `apple-calendar` | Upcoming Events (`cal`), Today's Schedule (`today`) | See today's schedule and upcoming events, and open meeting links (needs Heme 0.3.8) |
 | **Apple Reminders** | `apple-reminders` | Reminders (`rem`), New Reminder (`nrem`), Reminder Lists (`remlists`) | View, complete, inspect, and create Apple Reminders |
 
 ## Configuration
@@ -69,6 +70,9 @@ zones = ["UTC", "America/Los_Angeles", "America/New_York", "Europe/London", "Asi
 
 [extensions.deadbolt]
 # vault = "personal"
+
+[extensions.apple-calendar]
+days = 14
 ```
 
 ## Contributing
