@@ -488,10 +488,11 @@ def check_permissions(path, permissions, report):
         report.error(path, "permissions must be a table")
         return False
     before = len(report.errors)
-    for key in sorted(permissions.keys() - PERMISSION_LISTS.keys() - {"network", "full_access"}):
+    for key in sorted(permissions.keys() - PERMISSION_LISTS.keys() - {"network", "calendar", "full_access"}):
         report.error(path, f"Unknown permission {key!r}")
-    if type(permissions.get("network", False)) is not bool:
-        report.error(path, "network must be true or false")
+    for key in ("network", "calendar"):
+        if type(permissions.get(key, False)) is not bool:
+            report.error(path, f"{key} must be true or false")
     if "full_access" in permissions:
         reason = permissions["full_access"]
         if not isinstance(reason, str) or not reason.isprintable() or not 10 <= len(reason.strip()) <= 200:
@@ -518,6 +519,8 @@ def describe(permissions):
     asks = [f"{key} {', '.join(permissions[key])}" for key in PERMISSION_LISTS if permissions.get(key)]
     if permissions.get("network"):
         asks.append("any network access")
+    if permissions.get("calendar"):
+        asks.append("calendar events")
     return f"Asks for: {'; '.join(asks)}" if asks else "Asks for nothing"
 
 
@@ -534,6 +537,8 @@ def used_by_lua(text):
             name = values[i + 2][1]
             if name in ("run", "http"):
                 used.setdefault((name, None), line)
+            elif name == "calendar_events":
+                used.setdefault(("calendar", None), line)
             elif name == "env" and values[i + 4][0] == "string":
                 used.setdefault(("env", values[i + 4][1]), line)
         elif value == "type" and values[i + 1] == ("op", "=") and values[i + 2] in (("string", "terminal"), ("string", "launch")):
@@ -559,7 +564,7 @@ def used_by_blood(text):
 
 def declared(permissions, key, value):
     allowed = permissions.get(key)
-    if value is None or key == "network":
+    if value is None or key in ("network", "calendar"):
         return bool(allowed)
     if key == "http":
         return any(value == a or (a.startswith("*.") and value.endswith(a[1:])) for a in allowed or [])
@@ -587,6 +592,8 @@ def check_usage(ext_id, permissions, texts, report):
                 continue
             if value.removeprefix("*.") not in source:
                 report.error(f"{folder}extension.toml", f"{key} lists {value!r}, but the code never names it")
+    if permissions.get("calendar") and ("calendar", None) not in seen:
+        report.error(f"{folder}extension.toml", "calendar is true, but the code never uses heme.calendar_events")
 
 
 def static(root, base):
@@ -639,8 +646,8 @@ def static(root, base):
             report.review(f"{folder}/extension.toml", describe(permissions))
             if permissions.get("terminal"):
                 report.review(f"{folder}/extension.toml", f"Can run {', '.join(permissions['terminal'])} in a terminal with no limits; check which arguments it passes")
-            if (permissions.get("read") or permissions.get("env")) and (permissions.get("http") or permissions.get("network")):
-                report.review(f"{folder}/extension.toml", "Can read your files or variables and also reach the network, so it could send them out")
+            if (permissions.get("read") or permissions.get("env") or permissions.get("calendar")) and (permissions.get("http") or permissions.get("network")):
+                report.review(f"{folder}/extension.toml", "Can read your files, variables or calendar and also reach the network, so it could send them out")
 
     if base:
         check_versions(root, base, changed, catalog, report)

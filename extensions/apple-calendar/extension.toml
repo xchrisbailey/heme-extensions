@@ -1,13 +1,14 @@
 api = 1
 id = "apple-calendar"
 name = "Apple Calendar"
-description = "View today's schedule and upcoming events, join meeting links, and create events in Apple Calendar"
+description = "See today's schedule and upcoming events, and open meeting links"
 icon = "calendar"
 runtime = "lua"
 entry = "main.lua"
 
 [permissions]
-full_access = "Controls the Calendar app with AppleScript"
+calendar = true
+launch = ["Calendar"]
 
 [[commands]]
 id = "upcoming"
@@ -26,11 +27,3 @@ keyword = "today"
 icon = "calendar.badge.clock"
 view = "list"
 filter = "heme"
-
-[[commands]]
-id = "new"
-title = "New Calendar Event"
-subtitle = "Create a new event in Apple Calendar"
-keyword = "ncal"
-icon = "calendar.badge.plus"
-view = "form"

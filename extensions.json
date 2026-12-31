@@ -353,12 +353,15 @@
       "name": "Apple Calendar",
       "version": "0.1.0",
       "icon": "calendar",
-      "description": "View today's schedule and upcoming events, join meeting links, and create events in Apple Calendar.",
+      "description": "See today's schedule and upcoming events, repeating ones included, and open meeting links.",
       "category": "Productivity",
       "runtime": "lua",
-      "requirements": "macOS Calendar (Automation permission)",
+      "requirements": "Heme 0.3.8 and access to your calendar",
       "permissions": {
-        "full_access": "Controls the Calendar app with AppleScript"
+        "calendar": true,
+        "launch": [
+          "Calendar"
+        ]
       },
       "commands": [
         {
@@ -370,11 +373,6 @@
           "id": "today",
           "title": "Today's Schedule",
           "keyword": "today"
-        },
-        {
-          "id": "new",
-          "title": "New Calendar Event",
-          "keyword": "ncal"
         }
       ]
     },
