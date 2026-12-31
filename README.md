@@ -107,6 +107,7 @@ env = ["XDG_DATA_HOME"]        # environment variables
 terminal = ["ssh"]             # programs it may run in the user's terminal
 launch = ["OpenCode"]          # apps it may open, or links such as "obsidian:"
 network = false                # any network access, for Blood code and programs it runs
+calendar = true                # heme.calendar_events, Lua only, Heme 0.3.8 and later
 ```
 
 - Copy the same values to `permissions` in `extensions.json`. Leave out what you don't use; an empty table means the extension needs nothing.
