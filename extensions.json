@@ -6,7 +6,7 @@
     {
       "id": "file-search",
       "name": "Fast File Search",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "icon": "magnifyingglass",
       "description": "Native Blood fuzzy file search across Desktop, Documents, and Downloads with in-memory indexing and sub-millisecond ranking.",
       "category": "Productivity",
@@ -31,7 +31,7 @@
     {
       "id": "jwt",
       "name": "JWT Inspector",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "icon": "key.viewfinder",
       "description": "Decode JWT headers, payloads, and live expiration status 100% locally in native Blood with zero network calls.",
       "category": "Developer",
@@ -49,7 +49,7 @@
     {
       "id": "json-tools",
       "name": "JSON Tools",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "icon": "curlybraces",
       "description": "Validate, pretty-print, minify, and browse JSON keys or arrays natively in Blood, including a multi-line formatter form.",
       "category": "Developer",
