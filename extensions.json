@@ -347,6 +347,36 @@
           "keyword": "dbstatus"
         }
       ]
+    },
+    {
+      "id": "apple-reminders",
+      "name": "Apple Reminders",
+      "version": "0.1.0",
+      "icon": "checklist",
+      "description": "View, complete, inspect, and create Apple Reminders directly from Heme.",
+      "category": "Productivity",
+      "runtime": "lua",
+      "requirements": "macOS Reminders (Automation permission)",
+      "permissions": {
+        "full_access": "Controls the Reminders app with AppleScript"
+      },
+      "commands": [
+        {
+          "id": "list",
+          "title": "Reminders",
+          "keyword": "rem"
+        },
+        {
+          "id": "new",
+          "title": "New Reminder",
+          "keyword": "nrem"
+        },
+        {
+          "id": "lists",
+          "title": "Reminder Lists",
+          "keyword": "remlists"
+        }
+      ]
     }
   ]
 }
