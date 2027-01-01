@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BLOOD_VERSION: 0.0.25
-  BLOOD_SHA256: d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566
+  BLOOD_VERSION: 0.0.30
+  BLOOD_SHA256: 302e8fa1c7cdf15822870f8c4577eb7fd1f4796f06beedba6f545f2ac55007ed
   HEME_VERSION: 0.3.4
   HEME_SHA256: 9b3f73bbf2beae17d9b081c699a21073e3c36ffbc4755366631a70fa3811add8
 
